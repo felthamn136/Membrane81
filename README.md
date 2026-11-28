@@ -15,6 +15,15 @@ Membrane81 was conceived, designed and developed by Neil Feltham using
 Microsoft Copilot AI, with architectural planning, testing and iterative
 refinement.
 
+## Contents
+
+- [Features](#features)
+- [Build and run](#build-and-run)
+- [Release packages](#release-packages)
+- [Using the emulator](#using-the-emulator)
+- [Compatibility and limitations](#compatibility-and-limitations)
+- [Development](#development)
+
 ## Features
 
 - Selectable 1K or 16K RAM and an optional RAM Pack wobble simulation.
@@ -47,7 +56,7 @@ SDK; no macOS installer is currently provided.
 
 ## Release packages
 
-The `Emulator-81` packages in `dist/` are historical releases. The
+The `Emulator-81` packages in `dist/archive/` are historical releases. The
 `Membrane81` package names below refer to builds from the rebranded source.
 
 ### Linux AppImage
@@ -139,41 +148,6 @@ installation with Windows; use the ZIP if you do not want an installation.
 Windows builds do not open a console, so diagnostics written only to stderr
 may not be visible when launched from the desktop.
 
-### Rebuilding packages
-
-Run `sh packaging/build-release.sh` to rebuild the AppImage, Windows WiX
-installers and portable ZIP. It requires `appimagetool`, `zip`, WiX 5, the
-`x86_64-pc-windows-gnu` Rust target, and a MinGW-w64 cross-compiler and
-resource compiler (`x86_64-w64-mingw32-windres`). Windows MSVC builds require
-`rc.exe` from the Windows SDK. On Linux, `WIX` may point to a wrapper that runs
-WiX under Wine and translates paths; Wine is not an officially supported WiX
-host.
-
-To build only the AppImage, install `appimagetool` and run:
-
-```sh
-sh packaging/build-release.sh --appimage-only
-```
-
-To build only the Windows installers and portable ZIP, use:
-
-```sh
-sh packaging/build-release.sh --windows-only
-```
-
-To rebuild the Flatpak on an x86-64 Ubuntu 26.04 host, install Cargo, Flatpak
-and the Flatpak `org.gnome.Platform//51` runtime, then run:
-
-```sh
-sh packaging/build-linux-bundles.sh /path/to/a/new/build-directory --flatpak-only
-```
-
-The Flatpak stages a host-built binary rather than compiling inside the
-runtime; its host libraries must be compatible with GNOME Platform 51. The
-platform is also used as the build SDK because no SDK tools are run. Both
-release scripts respect `CARGO_TARGET_DIR`. The Flatpak build leaves
-intermediate files in the build directory.
-
 ## Using the emulator
 
 ### Loading and saving programs
@@ -234,6 +208,8 @@ sets its severity. Wobble is off by default, affects only the 16K expansion and
 can corrupt unsaved programs. When wobble is enabled, single-step is still
 available from the Machine menu.
 
+### Settings and display
+
 The **Settings** menu and panel control CRT effects, tape sound and
 fullscreen confirmation. These preferences, the windowed size, fullscreen,
 screen-focused view and background selection are remembered between runs.
@@ -244,13 +220,14 @@ If the new file is absent, preferences from the previous
 `emulator-81/preferences.json` location are used; changes are saved in the
 new location. Flatpak uses a separate per-application sandbox, so preferences
 from its old package identity must be copied into the new package's
-configuration directory manually.
-If tape sound cannot be restored, the emulator reports the audio error and
-tries the saved preference again on the next launch.
-In the panel, use
-Up/Down to select an option and Enter, Space or Left/Right to change it.
-Fullscreen confirmation is on by default.
-Scanlines default to 60% strength and can be adjusted in the settings panel.
+configuration directory manually. If tape sound cannot be restored, the
+emulator reports the audio error and tries the saved preference again on the
+next launch.
+
+In the settings panel, use Up/Down to select an option and Enter, Space or
+Left/Right to change it. Fullscreen confirmation is on by default. Scanlines
+default to 60% strength and can be adjusted in the panel.
+
 The complete 4:3 image sits inside a slightly larger rounded CRT border, so
 edge characters remain visible without cropping or warping the image. The
 surround follows the display's brightest pixel and darkens when the screen is
@@ -258,11 +235,17 @@ blank or powered off.
 
 The **View > Red grid background** toggle switches between the softened grid
 (the default) and a plain dark background. The grid fills the window, cropping
-at the edges when necessary without stretching.
-**View > Screen-focused view** hides the cabinet and logo and enlarges the
-4:3 display while retaining the enabled CRT effects. Toggle it again to return
-to the cabinet view. The cabinet controls and labels are decorative; use the
-menus and keyboard shortcuts to operate the emulator.
+at the edges when necessary without stretching. **View > Screen-focused view**
+hides the cabinet and logo and enlarges the 4:3 display while retaining the
+enabled CRT effects. Toggle it again to return to the cabinet view. The cabinet
+controls and labels are decorative; use the menus and keyboard shortcuts to
+operate the emulator.
+
+The resizable window starts at 800 × 600 until a size is saved. The cabinet is
+centered and scaled to fit, while the display keeps its 4:3 proportions. The
+window manager may override sizing, positioning or fullscreen requests.
+
+### Virtual keyboard and screenshots
 
 The **View** menu opens the virtual keyboard in a separate window. Click SHIFT
 to latch it for the next key, or click it again to cancel. Click the red
@@ -272,10 +255,6 @@ excluding the cabinet and interface overlays.
 
 **Help > In Memory** displays the memorial artwork for Sir Clive Sinclair and
 Rick Dickinson. Close it with Escape or the window's close button.
-
-The resizable window starts at 800 × 600 until a size is saved. The cabinet is
-centered and scaled to fit, while the display keeps its 4:3 proportions. The
-window manager may override sizing, positioning or fullscreen requests.
 
 ## Compatibility and limitations
 
@@ -297,6 +276,8 @@ window manager may override sizing, positioning or fullscreen requests.
 
 ## Development
 
+### Tests
+
 Run the unit tests and static checks with:
 
 ```sh
@@ -311,9 +292,41 @@ ZX81_ROM=/path/to/zx81.rom cargo test original_rom -- --ignored
 ZX81_ROM=/path/to/zx81.rom ZX81_PROGRAM=/path/to/program.p cargo test --release supplied_program_loads_and_runs -- --ignored
 ```
 
+### Rebuilding packages
+
+Run `sh packaging/build-release.sh` to rebuild the AppImage, Windows WiX
+installers and portable ZIP. It requires `appimagetool`, `zip`, WiX 5, the
+`x86_64-pc-windows-gnu` Rust target, and a MinGW-w64 cross-compiler and
+resource compiler (`x86_64-w64-mingw32-windres`). Windows MSVC builds require
+`rc.exe` from the Windows SDK. On Linux, `WIX` may point to a wrapper that runs
+WiX under Wine and translates paths; Wine is not an officially supported WiX
+host.
+
+To build only the AppImage or Windows packages, respectively:
+
+```sh
+sh packaging/build-release.sh --appimage-only
+sh packaging/build-release.sh --windows-only
+```
+
+To rebuild the Flatpak on an x86-64 Ubuntu 26.04 host, install Cargo, Flatpak
+and the Flatpak `org.gnome.Platform//51` runtime, then run:
+
+```sh
+sh packaging/build-linux-bundles.sh /path/to/a/new/build-directory --flatpak-only
+```
+
+The Flatpak stages a host-built binary rather than compiling inside the
+runtime; its host libraries must be compatible with GNOME Platform 51. The
+platform is also used as the build SDK because no SDK tools are run. Both
+release scripts respect `CARGO_TARGET_DIR`. The Flatpak build leaves
+intermediate files in the build directory.
+
+### Artwork and dependencies
+
 Artwork is found in `MEMBRANE81_ASSETS_DIR` when set (or the legacy
-`ZX81_ASSETS_DIR`), or in an `assets` directory in
-the working directory, beside the executable or in the project directory.
+`ZX81_ASSETS_DIR`), or in an `assets` directory in the working directory,
+beside the executable or in the project directory.
 Missing or invalid artwork is reported and uses a procedural fallback.
 Replacement bezel layers must be square, transparent and aligned to the
 bundled layers. Rendering order and screen calibration are defined in
@@ -326,4 +339,5 @@ The vendored `z80` core provides CPU execution; its license is in
 ## License
 
 The project is released under the [Unlicense](LICENSE). Vendored dependencies
-and bundled assets may have their own licenses.
+and bundled assets may have their own licenses; see
+[Third-party notices](THIRD_PARTY_NOTICES.md).
