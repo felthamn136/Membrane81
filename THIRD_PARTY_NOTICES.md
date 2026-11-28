@@ -106,6 +106,19 @@ Where a third-party component requires attribution, inclusion of licence
 text, redistribution notices or other conditions, those requirements should
 be preserved when Emulator-81 is distributed.
 
+### Z80 CPU core
+
+The vendored Z80 core is distributed under the MIT License:
+
+- Copyright (c) 2019 Nicolas Allemand
+- Copyright (c) 2020-2022 Rupert Carmichael
+- Copyright (c) 2022 rofl0r
+- Copyright (c) 2023 Kirjava
+
+The complete copyright and permission notice is in
+[vendor/z80/LICENSE](vendor/z80/LICENSE). Release packages built from the
+current packaging definitions include it as `licenses/z80-LICENSE.txt`.
+
 ---
 
 ## 6. Macroquad and Other Development Components

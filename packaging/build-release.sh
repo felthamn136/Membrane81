@@ -32,6 +32,8 @@ if [ "${1:-}" != "--windows-only" ]; then
   cp -R assets "$appdir/usr/bin/"
   cp -R rom "$appdir/usr/bin/"
   cp -R "Games Library" "$appdir/usr/bin/"
+  mkdir -p "$appdir/usr/bin/licenses"
+  cp vendor/z80/LICENSE "$appdir/usr/bin/licenses/z80-LICENSE.txt"
   cp packaging/AppRun "$appdir/AppRun"
   chmod +x "$appdir/AppRun"
   cp packaging/Membrane81.desktop "$appdir/"
@@ -53,6 +55,8 @@ portable="$appdir/windows-portable"
 mkdir -p "$portable"
 cp "$target_dir/x86_64-pc-windows-gnu/release/membrane81.exe" "$portable/"
 cp -R assets rom "Games Library" "$portable/"
+mkdir -p "$portable/licenses"
+cp vendor/z80/LICENSE "$portable/licenses/z80-LICENSE.txt"
 (
   cd "$portable"
   zip -qr "$appdir/Membrane81-Windows-Portable-x86_64.zip" .

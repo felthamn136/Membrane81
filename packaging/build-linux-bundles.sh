@@ -37,6 +37,8 @@ mkdir -p "$flatpak_build/files/bin" \
   "$flatpak_build/files/share/icons/hicolor/512x512/apps"
 cp "$binary" "$flatpak_build/files/bin/"
 cp -R assets rom "Games Library" "$flatpak_build/files/bin/"
+mkdir -p "$flatpak_build/files/bin/licenses"
+cp vendor/z80/LICENSE "$flatpak_build/files/bin/licenses/z80-LICENSE.txt"
 cp "packaging/$app_id.desktop" "$flatpak_build/files/share/applications/"
 cp packaging/membrane81-icon.png \
   "$flatpak_build/files/share/icons/hicolor/512x512/apps/$app_id.png"
@@ -64,6 +66,8 @@ cp packaging/snap/alsa.conf "$snap_stage/etc/"
 chmod +x "$snap_stage/bin/membrane81"
 cp "$binary" "$snap_stage/usr/bin/"
 cp -R assets rom "Games Library" "$snap_stage/usr/bin/"
+mkdir -p "$snap_stage/usr/bin/licenses"
+cp vendor/z80/LICENSE "$snap_stage/usr/bin/licenses/z80-LICENSE.txt"
 (
   cd "$work/snap-debs"
   apt-get download libxi6 xkb-data libasound2t64 libasound2-data libasound2-plugins \

@@ -50,6 +50,7 @@
         <Directory Id="AssetsFolder" Name="assets" />
         <Directory Id="RomFolder" Name="rom" />
         <Directory Id="GamesFolder" Name="Games Library" />
+        <Directory Id="LicensesFolder" Name="licenses" />
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
@@ -114,6 +115,9 @@
       </Component>
       <Component Directory="RomFolder">
         <File Source="$(ProjectRoot)\rom\zx81.rom" KeyPath="yes" />
+      </Component>
+      <Component Directory="LicensesFolder">
+        <File Source="$(ProjectRoot)\vendor\z80\LICENSE" Name="z80-LICENSE.txt" KeyPath="yes" />
       </Component>
       <Files Directory="AssetsFolder" Include="$(ProjectRoot)\assets\**" />
       <Files Directory="GamesFolder" Include="$(ProjectRoot)\Games Library\**" />

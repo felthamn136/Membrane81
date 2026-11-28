@@ -34,6 +34,9 @@ Section "Install"
   File "${WINDOWS_BINARY}"
   File "packaging/membrane81.ico"
 
+  SetOutPath "$INSTDIR\licenses"
+  File /oname=z80-LICENSE.txt "vendor/z80/LICENSE"
+
   SetOutPath "$INSTDIR\rom"
   File "rom/zx81.rom"
 
