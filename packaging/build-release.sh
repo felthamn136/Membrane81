@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--appimage-only" ] && [ "$1" != "--windows-only" ]; }; then
+  echo "Usage: $0 [--appimage-only | --windows-only]" >&2
+  exit 1
+fi
+
 project_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$project_root"
 
@@ -12,29 +17,35 @@ trap 'rm -rf "$appdir"' EXIT HUP INT TERM
 chmod 755 "$appdir"
 
 mkdir -p dist
-cargo build --release
 target_dir=${CARGO_TARGET_DIR:-"$project_root/target"}
 case "$target_dir" in
   /*) ;;
   *) target_dir="$project_root/$target_dir" ;;
 esac
 
-mkdir -p "$appdir/usr/bin" \
-  "$appdir/usr/share/applications" \
-  "$appdir/usr/share/icons/hicolor/512x512/apps"
-cp "$target_dir/release/membrane81" "$appdir/usr/bin/"
-cp -R assets "$appdir/usr/bin/"
-cp -R rom "$appdir/usr/bin/"
-cp -R "Games Library" "$appdir/usr/bin/"
-cp packaging/AppRun "$appdir/AppRun"
-chmod +x "$appdir/AppRun"
-cp packaging/Membrane81.desktop "$appdir/"
-cp packaging/Membrane81.desktop "$appdir/usr/share/applications/"
-cp packaging/membrane81-icon.png \
-  "$appdir/usr/share/icons/hicolor/512x512/apps/Membrane81.png"
-cp packaging/membrane81-icon.png "$appdir/Membrane81.png"
+if [ "${1:-}" != "--windows-only" ]; then
+  cargo build --release
+  mkdir -p "$appdir/usr/bin" \
+    "$appdir/usr/share/applications" \
+    "$appdir/usr/share/icons/hicolor/512x512/apps"
+  cp "$target_dir/release/membrane81" "$appdir/usr/bin/"
+  cp -R assets "$appdir/usr/bin/"
+  cp -R rom "$appdir/usr/bin/"
+  cp -R "Games Library" "$appdir/usr/bin/"
+  cp packaging/AppRun "$appdir/AppRun"
+  chmod +x "$appdir/AppRun"
+  cp packaging/Membrane81.desktop "$appdir/"
+  cp packaging/Membrane81.desktop "$appdir/usr/share/applications/"
+  cp packaging/membrane81-icon.png \
+    "$appdir/usr/share/icons/hicolor/512x512/apps/Membrane81.png"
+  cp packaging/membrane81-icon.png "$appdir/Membrane81.png"
 
-ARCH=x86_64 "$appimagetool" "$appdir" dist/Membrane81-x86_64.AppImage
+  ARCH=x86_64 "$appimagetool" "$appdir" dist/Membrane81-x86_64.AppImage
+fi
+
+if [ "${1:-}" = "--appimage-only" ]; then
+  exit 0
+fi
 
 CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$windows_linker" \
   cargo build --release --target x86_64-pc-windows-gnu

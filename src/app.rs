@@ -1284,7 +1284,9 @@ impl App {
         );
         let scaling = Scaling::fit(monitor_area, bezel::SCENE_BOUNDS);
         let monitor = scaling.rect(bezel::SCENE_BOUNDS);
-        if !self.state.screen_focused {
+        if !self.state.screen_focused
+            && (self.title.is_none() || self.bezel.tv_cabinet.is_none())
+        {
             draw_scene_title(scene, monitor, self.title.as_ref());
         }
         let crt_scaling = if self.state.screen_focused {
@@ -1329,6 +1331,9 @@ impl App {
                 RenderLayer::TvCabinet if !self.state.screen_focused => {
                     bezel::draw_tv_bezel(&self.bezel, &scaling, aperture);
                     if self.bezel.tv_cabinet.is_some() {
+                        if let Some(title) = &self.title {
+                            bezel::draw_logo(&scaling, title);
+                        }
                         bezel::draw_control_labels(&scaling, self.about.bold_font());
                     }
                     bezel::draw_power_indicator(
@@ -1559,17 +1564,29 @@ impl App {
 fn draw_scene_background(texture: Option<&Texture2D>, bounds: Rect, show_grid: bool) {
     clear_background(Color::from_rgba(16, 18, 19, 255));
     if let Some(texture) = texture.filter(|_| show_grid) {
+        let rect = background_cover_rect(bounds, vec2(texture.width(), texture.height()));
         draw_texture_ex(
             texture,
-            bounds.x,
-            bounds.y,
+            rect.x,
+            rect.y,
             Color::new(1.0, 1.0, 1.0, 0.65),
             DrawTextureParams {
-                dest_size: Some(vec2(bounds.w, bounds.h)),
+                dest_size: Some(vec2(rect.w, rect.h)),
                 ..Default::default()
             },
         );
     }
+}
+
+fn background_cover_rect(bounds: Rect, texture_size: Vec2) -> Rect {
+    let scale = (bounds.w / texture_size.x).max(bounds.h / texture_size.y);
+    let size = texture_size * scale;
+    Rect::new(
+        bounds.x + (bounds.w - size.x) / 2.0,
+        bounds.y + (bounds.h - size.y) / 2.0,
+        size.x,
+        size.y,
+    )
 }
 
 fn games_library_dir() -> std::io::Result<std::path::PathBuf> {
@@ -1629,25 +1646,10 @@ fn linux_library_filename(directory: &std::path::Path) -> std::io::Result<String
 }
 
 fn scene_layout(bounds: Rect) -> (Rect, Rect, Rect) {
-    let background = viewport::calculate_viewport(bounds);
-    let design = Rect::new(
-        0.0,
-        0.0,
-        INITIAL_WINDOW_WIDTH as f32,
-        INITIAL_WINDOW_HEIGHT as f32,
-    );
-    let scaling = Scaling::fit(background, design);
-    let mut content = scaling.rect(menu::content_rect(design.w, design.h));
-    let bottom = content.y + content.h;
-    content.y = content.y.max(menu::BAR_HEIGHT).min(bottom);
-    content.h = (bottom - content.y).max(0.0);
-    let scene = viewport::calculate_viewport(content);
-    let header = scene.h * 0.10;
-    (
-        background,
-        scene,
-        Rect::new(scene.x, scene.y + header, scene.w, scene.h - header),
-    )
+    let mut content = menu::content_rect(bounds.w, bounds.h);
+    content.x += bounds.x;
+    content.y += bounds.y;
+    (bounds, content, content)
 }
 
 fn focused_screen_scaling(bounds: Rect) -> Scaling {
@@ -2098,12 +2100,6 @@ mod tests {
 
     #[test]
     fn background_and_monitor_fit_at_different_window_sizes() {
-        let title_image = Image::from_file_with_format(
-            &std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/title.png")).unwrap(),
-            None,
-        )
-        .unwrap();
-        let title_size = vec2(title_image.width() as f32, title_image.height() as f32);
         for (width, height) in [
             (800.0, 600.0),
             (1600.0, 1200.0),
@@ -2114,58 +2110,61 @@ mod tests {
             let (background, scene, monitor_area) =
                 scene_layout(Rect::new(0.0, 0.0, width, height));
             let monitor = Scaling::fit(monitor_area, bezel::SCENE_BOUNDS).rect(bezel::SCENE_BOUNDS);
-            let previous_area =
-                Rect::new(scene.x, scene.y + scene.h * 0.13, scene.w, scene.h * 0.87);
-            let previous_monitor =
-                Scaling::fit(previous_area, bezel::SCENE_BOUNDS).rect(bezel::SCENE_BOUNDS);
-            let title = scene_title_rect(scene, monitor, title_size);
-            assert!((background.w / background.h - 4.0 / 3.0).abs() < 0.00001);
-            assert!(background.x >= 0.0 && background.y >= 0.0);
-            assert!(background.x + background.w <= width + 0.01);
-            assert!(background.y + background.h <= height + 0.01);
+            assert_eq!(background, Rect::new(0.0, 0.0, width, height));
             assert!(scene.y >= menu::BAR_HEIGHT);
             assert!(monitor.x >= scene.x - 0.01);
-            assert!(monitor.y >= scene.y + scene.h * 0.10 - 0.01);
+            assert!(monitor.y >= scene.y - 0.01);
             assert!(monitor.x + monitor.w <= scene.x + scene.w + 0.01);
             assert!(monitor.y + monitor.h <= scene.y + scene.h + 0.01);
-            assert!(monitor.w > previous_monitor.w && monitor.h > previous_monitor.h);
             assert!(
-                (monitor.w / monitor.h - previous_monitor.w / previous_monitor.h).abs() < 0.00001
+                (monitor.w / monitor.h - bezel::SCENE_BOUNDS.w / bezel::SCENE_BOUNDS.h).abs()
+                    < 0.00001
             );
-            assert!(title.x >= scene.x && title.y >= scene.y);
-            assert!(title.x + title.w <= scene.x + scene.w);
-            assert!(title.y + title.h <= monitor_area.y);
-            assert!((title.w / title.h - title_size.x / title_size.y).abs() < 0.00001);
-            let original_width =
-                (scene.w * 0.48).min(scene.h * 0.108 * title_size.x / title_size.y);
-            assert!((title.w - original_width * 0.9 * 0.85 * 0.8 * 0.85).abs() < 0.001);
-            assert!((title.x + title.w - (monitor.x + monitor.w * 0.98)).abs() < 0.001);
-            assert!((title.y - (scene.y + scene.h * 0.025)).abs() < 0.001);
+            assert!((monitor.x + monitor.w / 2.0 - (scene.x + scene.w / 2.0)).abs() < 0.01);
+            assert!((monitor.y + monitor.h / 2.0 - (scene.y + scene.h / 2.0)).abs() < 0.01);
+            assert!((monitor.w - scene.w).abs() < 0.01 || (monitor.h - scene.h).abs() < 0.01);
         }
     }
 
     #[test]
-    fn four_by_three_window_scales_the_whole_scene_proportionally() {
-        let (background, scene, monitor_area) = scene_layout(Rect::new(0.0, 0.0, 800.0, 600.0));
-        let monitor = Scaling::fit(monitor_area, bezel::SCENE_BOUNDS).rect(bezel::SCENE_BOUNDS);
-        let title = scene_title_rect(scene, monitor, vec2(990.0, 150.0));
-        let (large_background, large_scene, large_monitor_area) =
-            scene_layout(Rect::new(0.0, 0.0, 1600.0, 1200.0));
-        let large_monitor =
-            Scaling::fit(large_monitor_area, bezel::SCENE_BOUNDS).rect(bezel::SCENE_BOUNDS);
-        let large_title = scene_title_rect(large_scene, large_monitor, vec2(990.0, 150.0));
-        for (small, large) in [
-            (background, large_background),
-            (scene, large_scene),
-            (monitor, large_monitor),
-            (title, large_title),
-        ] {
-            assert!((large.x - small.x * 2.0).abs() < 0.001);
-            assert!((large.y - small.y * 2.0).abs() < 0.001);
-            assert!((large.w - small.w * 2.0).abs() < 0.001);
-            assert!((large.h - small.h * 2.0).abs() < 0.001);
+    fn bezel_logo_remains_aligned_with_resized_monitor() {
+        let (_, _, area) = scene_layout(Rect::new(0.0, 0.0, 800.0, 600.0));
+        let baseline = Scaling::fit(area, bezel::SCENE_BOUNDS);
+        for (width, height) in [(1600.0, 1200.0), (1920.0, 1080.0), (800.0, 1200.0)] {
+            let (_, _, area) = scene_layout(Rect::new(0.0, 0.0, width, height));
+            let scaling = Scaling::fit(area, bezel::SCENE_BOUNDS);
+            let logo = bezel::logo_rect(&scaling, vec2(371.0, 93.0));
+            let monitor = scaling.rect(bezel::SCENE_BOUNDS);
+            let baseline_logo = bezel::logo_rect(&baseline, vec2(371.0, 93.0));
+            let baseline_monitor = baseline.rect(bezel::SCENE_BOUNDS);
+            assert!(
+                ((logo.x - monitor.x) / monitor.w
+                    - (baseline_logo.x - baseline_monitor.x) / baseline_monitor.w)
+                    .abs()
+                    < 0.00001
+            );
+            assert!(
+                ((logo.y - monitor.y) / monitor.h
+                    - (baseline_logo.y - baseline_monitor.y) / baseline_monitor.h)
+                    .abs()
+                    < 0.00001
+            );
+            assert!(logo.y + logo.h < bezel::aperture_rect(&scaling).y);
         }
-        assert_eq!(background, Rect::new(0.0, 0.0, 800.0, 600.0));
+    }
+
+    #[test]
+    fn background_covers_wide_and_tall_windows_without_distortion() {
+        for (width, height) in [(800.0, 600.0), (1920.0, 1080.0), (800.0, 1200.0)] {
+            let bounds = Rect::new(0.0, 0.0, width, height);
+            let rect = background_cover_rect(bounds, vec2(1448.0, 1086.0));
+            assert!(rect.x <= 0.0 && rect.y <= 0.0);
+            assert!(rect.x + rect.w >= width - 0.001);
+            assert!(rect.y + rect.h >= height - 0.001);
+            assert!((rect.w / rect.h - 4.0 / 3.0).abs() < 0.00001);
+            assert!((rect.x + rect.w / 2.0 - width / 2.0).abs() < 0.001);
+            assert!((rect.y + rect.h / 2.0 - height / 2.0).abs() < 0.001);
+        }
     }
 
     #[test]
@@ -2316,6 +2315,26 @@ mod tests {
                 colors[0]
             );
             assert_eq!(&colors[1][..3], &[16, 18, 19]);
+            for bounds in [
+                Rect::new(0.0, 0.0, 160.0, 80.0),
+                Rect::new(0.0, 0.0, 80.0, 120.0),
+            ] {
+                let target = begin_screenshot_capture().unwrap();
+                draw_scene_background(Some(&texture), bounds, true);
+                let screenshot = finish_screenshot_capture(&target, bounds).unwrap();
+                let (width, height) = screenshot.dimensions();
+                for (x, y) in [
+                    (0, 0),
+                    (width - 1, 0),
+                    (0, height - 1),
+                    (width - 1, height - 1),
+                ] {
+                    assert!(
+                        (120..=150).contains(&screenshot.get_pixel(x, y).0[0]),
+                        "grid does not cover corner {x},{y}"
+                    );
+                }
+            }
         });
     }
 

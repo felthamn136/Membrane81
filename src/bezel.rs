@@ -114,6 +114,35 @@ pub fn draw_tv_bezel(assets: &TvAssets, scaling: &Scaling, viewport: Rect) {
     }
 }
 
+pub fn logo_rect(scaling: &Scaling, texture_size: Vec2) -> Rect {
+    let width = 153.0;
+    let height = width * texture_size.y / texture_size.x;
+    let top = 15.0;
+    let bottom = 71.0;
+    let right = 1356.0;
+    let margin = (bottom - top - height) / 2.0;
+    scaling.rect(Rect::new(
+        right - margin - width,
+        top + margin,
+        width,
+        height,
+    ))
+}
+
+pub fn draw_logo(scaling: &Scaling, texture: &Texture2D) {
+    let rect = logo_rect(scaling, vec2(texture.width(), texture.height()));
+    draw_texture_ex(
+        texture,
+        rect.x,
+        rect.y,
+        WHITE,
+        DrawTextureParams {
+            dest_size: Some(vec2(rect.w, rect.h)),
+            ..Default::default()
+        },
+    );
+}
+
 pub fn draw_control_labels(scaling: &Scaling, font: &Font) {
     let asset_scale = TV_CANVAS.w * scaling.scale / 2048.0;
     let size = 21.0 * asset_scale;
@@ -234,6 +263,21 @@ fn draw_fallback(scaling: &Scaling, viewport: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logo_has_equal_top_bottom_and_right_bezel_spacing() {
+        let scaling = Scaling {
+            scale: 1.0,
+            offset: Vec2::ZERO,
+        };
+        let logo = logo_rect(&scaling, vec2(371.0, 93.0));
+        let top_margin = logo.y - 15.0;
+        let bottom_margin = 71.0 - (logo.y + logo.h);
+        let right_margin = 1356.0 - (logo.x + logo.w);
+        assert!(top_margin > 0.0);
+        assert!((top_margin - bottom_margin).abs() < 0.001);
+        assert!((top_margin - right_margin).abs() < 0.001);
+    }
 
     #[test]
     #[ignore = "requires an X11 graphical display on Linux"]

@@ -47,9 +47,8 @@ SDK; no macOS installer is currently provided.
 
 ## Release packages
 
-The checked-in `dist/` packages are historical Emulator-81 releases, not
-renamed Membrane81 builds. Rebuild them to produce the packages below with
-the current source, ROM, artwork and games library.
+The `Emulator-81` packages in `dist/` are historical releases. The
+`Membrane81` package names below refer to builds from the rebranded source.
 
 ### Linux AppImage
 
@@ -59,10 +58,36 @@ chmod +x dist/Membrane81-x86_64.AppImage
 ```
 
 The AppImage requires a graphical session, compatible graphics and X11/XCB or
-Wayland libraries, ALSA, and glibc 2.39 or newer. If FUSE is unavailable, pass
-`--appimage-extract-and-run` before other arguments. On Wayland, desktop
-integration (for example with AppImageLauncher) may be needed to display the
-application icon in the taskbar.
+Wayland libraries, ALSA, and a compatible glibc. The supplied build requires
+glibc 2.39 or newer; other builds may require a newer version depending on
+the build host. If FUSE is unavailable, pass `--appimage-extract-and-run`
+before other arguments.
+
+On Wayland, install a matching desktop entry to associate the taskbar icon with
+the application. For example, with `desktop-file-install` installed:
+
+```sh
+mkdir -p "$HOME/Applications" "$HOME/.local/share/applications"
+install -m 755 dist/Membrane81-x86_64.AppImage "$HOME/Applications/Membrane81.AppImage"
+(
+  temp_dir=$(mktemp -d)
+  cd "$temp_dir"
+  "$HOME/Applications/Membrane81.AppImage" --appimage-extract Membrane81.desktop
+  "$HOME/Applications/Membrane81.AppImage" --appimage-extract Membrane81.png
+  install -Dm644 squashfs-root/Membrane81.png "$HOME/.local/share/icons/hicolor/512x512/apps/Membrane81.png"
+  desktop-file-install --dir="$HOME/.local/share/applications" \
+    --set-key=Exec --set-value="\"$HOME/Applications/Membrane81.AppImage\"" \
+    squashfs-root/Membrane81.desktop
+  rm squashfs-root/Membrane81.desktop squashfs-root/Membrane81.png
+  rmdir squashfs-root
+  cd /
+  rmdir "$temp_dir"
+)
+```
+
+Launch Membrane81 from the application menu. Alternatively, use an AppImage
+integration tool that installs a `Membrane81.desktop` entry. Remove the entry,
+icon and AppImage from the paths above to undo this integration.
 
 ### Linux Flatpak
 
@@ -74,28 +99,21 @@ flatpak install --user dist/Membrane81-x86_64.flatpak
 flatpak run io.github.felthamn136.Membrane81
 ```
 
-### Linux Snap
-
-The locally built Snap is unsigned. Install only a bundle you trust:
+Uninstall the application with:
 
 ```sh
-sudo snap install mesa-2604
-sudo snap install --dangerous dist/Membrane81-x86_64.snap
-snap run membrane81
+flatpak uninstall --user io.github.felthamn136.Membrane81
 ```
 
-The Snap uses the `core26` base and the `mesa-2604` graphics provider. If the
-graphics plug is not connected automatically, run:
-
-```sh
-sudo snap connect membrane81:gpu-2604 mesa-2604:gpu-2604
-```
+Add `--delete-data` to also remove its saved sandbox data and preferences.
+The shared runtime and Flathub remote are not removed by this command.
 
 ### Windows installer
 
 Run `dist/Membrane81-Setup.msi`. The unsigned installer may trigger a Windows
 warning. An optional desktop shortcut is available during setup and is removed
-on uninstall.
+on uninstall. Uninstall using the Membrane81 **Uninstall** Start menu shortcut
+or Windows **Settings > Apps > Installed apps**.
 
 Uninstall any older NSIS-based installation first; the WiX installer does not
 replace it automatically. The default installation folder is
@@ -114,8 +132,9 @@ alongside the executable.
 Alternatively, `dist/Membrane81-Portable-Setup.msi` installs a separate
 per-user copy under `%LOCALAPPDATA%\Membrane81 Portable`, with the same
 optional desktop shortcut. Set `INSTALLFOLDER` with `msiexec` to choose another
-location. The MSI registers an installation with Windows; use the ZIP if you
-do not want an installation.
+location. Uninstall it using the Membrane81 Portable **Uninstall** Start menu
+shortcut or Windows **Settings > Apps > Installed apps**. The MSI registers an
+installation with Windows; use the ZIP if you do not want an installation.
 
 Windows builds do not open a console, so diagnostics written only to stderr
 may not be visible when launched from the desktop.
@@ -130,16 +149,30 @@ resource compiler (`x86_64-w64-mingw32-windres`). Windows MSVC builds require
 WiX under Wine and translates paths; Wine is not an officially supported WiX
 host.
 
-To rebuild Flatpak and Snap on an x86-64 Ubuntu 26.04 host, install Cargo,
-Flatpak, Snap, `apt-get`, `dpkg-deb`, `mksquashfs` and the Flatpak
-`org.gnome.Sdk//51` and `org.gnome.Platform//51` runtimes, then run:
+To build only the AppImage, install `appimagetool` and run:
 
 ```sh
-sh packaging/build-linux-bundles.sh /path/to/a/new/build-directory
+sh packaging/build-release.sh --appimage-only
 ```
 
-The script downloads the Snap's Ubuntu dependencies and leaves intermediate
-files in the build directory. Both release scripts respect `CARGO_TARGET_DIR`.
+To build only the Windows installers and portable ZIP, use:
+
+```sh
+sh packaging/build-release.sh --windows-only
+```
+
+To rebuild the Flatpak on an x86-64 Ubuntu 26.04 host, install Cargo, Flatpak
+and the Flatpak `org.gnome.Platform//51` runtime, then run:
+
+```sh
+sh packaging/build-linux-bundles.sh /path/to/a/new/build-directory --flatpak-only
+```
+
+The Flatpak stages a host-built binary rather than compiling inside the
+runtime; its host libraries must be compatible with GNOME Platform 51. The
+platform is also used as the build SDK because no SDK tools are run. Both
+release scripts respect `CARGO_TARGET_DIR`. The Flatpak build leaves
+intermediate files in the build directory.
 
 ## Using the emulator
 
@@ -209,9 +242,9 @@ configuration directory (for example `~/.config` on Linux). If the file
 cannot be read, the emulator reports the error and does not overwrite it.
 If the new file is absent, preferences from the previous
 `emulator-81/preferences.json` location are used; changes are saved in the
-new location. Flatpak and Snap use separate per-application sandboxes, so
-preferences from their old package identities must be copied into the new
-package's configuration directory manually.
+new location. Flatpak uses a separate per-application sandbox, so preferences
+from its old package identity must be copied into the new package's
+configuration directory manually.
 If tape sound cannot be restored, the emulator reports the audio error and
 tries the saved preference again on the next launch.
 In the panel, use
@@ -224,7 +257,8 @@ surround follows the display's brightest pixel and darkens when the screen is
 blank or powered off.
 
 The **View > Red grid background** toggle switches between the softened grid
-(the default) and a plain dark background.
+(the default) and a plain dark background. The grid fills the window, cropping
+at the edges when necessary without stretching.
 **View > Screen-focused view** hides the cabinet and logo and enlarges the
 4:3 display while retaining the enabled CRT effects. Toggle it again to return
 to the cabinet view. The cabinet controls and labels are decorative; use the
@@ -239,8 +273,9 @@ excluding the cabinet and interface overlays.
 **Help > In Memory** displays the memorial artwork for Sir Clive Sinclair and
 Rick Dickinson. Close it with Escape or the window's close button.
 
-The resizable window starts at 800 × 600 until a size is saved. The scene keeps its 4:3 proportions;
-the window manager may override sizing, positioning or fullscreen requests.
+The resizable window starts at 800 × 600 until a size is saved. The cabinet is
+centered and scaled to fit, while the display keeps its 4:3 proportions. The
+window manager may override sizing, positioning or fullscreen requests.
 
 ## Compatibility and limitations
 

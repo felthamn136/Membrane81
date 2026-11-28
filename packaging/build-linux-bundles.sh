@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-if [ "$#" -ne 1 ]; then
-  echo "Usage: $0 EMPTY_BUILD_DIRECTORY" >&2
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || { [ "$#" -eq 2 ] && [ "$2" != "--flatpak-only" ]; }; then
+  echo "Usage: $0 EMPTY_BUILD_DIRECTORY [--flatpak-only]" >&2
   exit 1
 fi
 
@@ -31,7 +31,7 @@ binary="$target_dir/release/membrane81"
 
 app_id=io.github.felthamn136.Membrane81
 flatpak_build="$work/flatpak-build"
-flatpak build-init "$flatpak_build" "$app_id" org.gnome.Sdk org.gnome.Platform 51
+flatpak build-init "$flatpak_build" "$app_id" org.gnome.Platform org.gnome.Platform 51
 mkdir -p "$flatpak_build/files/bin" \
   "$flatpak_build/files/share/applications" \
   "$flatpak_build/files/share/icons/hicolor/512x512/apps"
@@ -45,6 +45,13 @@ flatpak build-finish --command=membrane81 --share=ipc \
 flatpak build-export "$work/flatpak-repo" "$flatpak_build" stable
 flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
   "$work/flatpak-repo" "$work/Membrane81-x86_64.flatpak" "$app_id" stable
+
+if [ "${2:-}" = "--flatpak-only" ]; then
+  mkdir -p dist
+  mv "$work/Membrane81-x86_64.flatpak" dist/
+  echo "Flatpak bundle written to $project_root/dist/"
+  exit 0
+fi
 
 snap_stage="$work/snap-stage"
 mkdir -p "$snap_stage/meta/gui" "$snap_stage/bin" "$snap_stage/usr/bin" "$snap_stage/etc" \
