@@ -27,7 +27,7 @@ refinement.
 ## Features
 
 - Selectable 1K or 16K RAM and an optional RAM Pack wobble simulation.
-- Standard or instant loading of `.p` programs, including a games library.
+- Standard or instant loading of `.p` programs.
 - WAV tape import and export, with optional sound during standard loading.
 - A virtual keyboard, CRT effects, fullscreen mode and CRT screenshots.
 - Pause, single-step, reset and a CPU debug overlay.
@@ -135,8 +135,7 @@ msiexec /i dist\Membrane81-Setup.msi INSTALLFOLDER="C:\Membrane81"
 ### Windows portable
 
 Extract `dist/Membrane81-Windows-Portable-x86_64.zip` and run
-`membrane81.exe`. Keep the `assets`, `rom` and `Games Library` folders
-alongside the executable.
+`membrane81.exe`. Keep the `assets` and `rom` folders alongside the executable.
 
 Alternatively, `dist/Membrane81-Portable-Setup.msi` installs a separate
 per-user copy under `%LOCALAPPDATA%\Membrane81 Portable`, with the same
@@ -154,7 +153,7 @@ may not be visible when launched from the desktop.
 
 With a ROM loaded, choose **File > Load Program (.p)** or drop a `.p` file onto
 the window. **File > Open File Instantly** skips tape timing and requires a
-compatible ROM. The games library offers both loading modes.
+compatible ROM.
 
 Loading resets the machine and discards the current program. Files too large
 for the selected RAM are rejected before reset; select 16K for larger

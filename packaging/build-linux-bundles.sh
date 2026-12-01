@@ -36,7 +36,7 @@ mkdir -p "$flatpak_build/files/bin" \
   "$flatpak_build/files/share/applications" \
   "$flatpak_build/files/share/icons/hicolor/512x512/apps"
 cp "$binary" "$flatpak_build/files/bin/"
-cp -R assets rom "Games Library" "$flatpak_build/files/bin/"
+cp -R assets rom "$flatpak_build/files/bin/"
 mkdir -p "$flatpak_build/files/bin/licenses"
 cp vendor/z80/LICENSE "$flatpak_build/files/bin/licenses/z80-LICENSE.txt"
 cp "packaging/$app_id.desktop" "$flatpak_build/files/share/applications/"
@@ -65,7 +65,7 @@ cp packaging/snap/membrane81 "$snap_stage/bin/"
 cp packaging/snap/alsa.conf "$snap_stage/etc/"
 chmod +x "$snap_stage/bin/membrane81"
 cp "$binary" "$snap_stage/usr/bin/"
-cp -R assets rom "Games Library" "$snap_stage/usr/bin/"
+cp -R assets rom "$snap_stage/usr/bin/"
 mkdir -p "$snap_stage/usr/bin/licenses"
 cp vendor/z80/LICENSE "$snap_stage/usr/bin/licenses/z80-LICENSE.txt"
 (

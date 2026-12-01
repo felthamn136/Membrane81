@@ -49,7 +49,6 @@
       <Directory Id="INSTALLFOLDER" Name="$(PackageName)">
         <Directory Id="AssetsFolder" Name="assets" />
         <Directory Id="RomFolder" Name="rom" />
-        <Directory Id="GamesFolder" Name="Games Library" />
         <Directory Id="LicensesFolder" Name="licenses" />
       </Directory>
     </StandardDirectory>
@@ -120,7 +119,6 @@
         <File Source="$(ProjectRoot)\vendor\z80\LICENSE" Name="z80-LICENSE.txt" KeyPath="yes" />
       </Component>
       <Files Directory="AssetsFolder" Include="$(ProjectRoot)\assets\**" />
-      <Files Directory="GamesFolder" Include="$(ProjectRoot)\Games Library\**" />
       <!-- Keep the component enabled during maintenance and uninstall when it was installed. -->
       <Component Directory="DesktopFolder"
                  Condition="DESKTOPSHORTCUT = 1 OR (Installed AND PREVIOUSDESKTOPSHORTCUT = 1)">

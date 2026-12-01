@@ -1,8 +1,7 @@
 use macroquad::prelude::*;
 
 use crate::{
-    app::AppState, autoload::LoadMode, experience::Experience, hardware::ram_pack::WobbleSeverity,
-    memory::RamSize, ui,
+    app::AppState, experience::Experience, hardware::ram_pack::WobbleSeverity, memory::RamSize, ui,
 };
 
 pub const BAR_HEIGHT: f32 = 36.0;
@@ -23,7 +22,6 @@ pub enum Action {
     OpenWav,
     OpenInstant,
     TapeSound,
-    BrowseGamesLibrary(LoadMode),
     Save,
     SaveWav,
     Exit,
@@ -52,14 +50,6 @@ const FILE: &[(&str, Action)] = &[
     ("Load Program (.p)", Action::Open),
     ("Load WAV Tape...", Action::OpenWav),
     ("Open File Instantly", Action::OpenInstant),
-    (
-        "Games Library (Standard Load)",
-        Action::BrowseGamesLibrary(LoadMode::Standard),
-    ),
-    (
-        "Games Library (Instant Load)",
-        Action::BrowseGamesLibrary(LoadMode::Instant),
-    ),
     ("Save Program (.p)", Action::Save),
     ("Save Program as WAV...", Action::SaveWav),
     ("Save CRT Screenshot", Action::Screenshot),
@@ -394,17 +384,6 @@ mod tests {
             menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 2.0 + 5.0), 800.0),
             (true, Some(Action::OpenInstant))
         );
-        menu.click(vec2(10.0, 10.0), 800.0);
-        assert_eq!(
-            menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 3.0 + 5.0), 800.0),
-            (true, Some(Action::BrowseGamesLibrary(LoadMode::Standard)))
-        );
-        menu.click(vec2(10.0, 10.0), 800.0);
-        assert_eq!(
-            menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 4.0 + 5.0), 800.0),
-            (true, Some(Action::BrowseGamesLibrary(LoadMode::Instant)))
-        );
-        assert!(!menu.is_open());
         menu.click(vec2(90.0, 10.0), 800.0);
         assert_eq!(
             menu.click(vec2(100.0, BAR_HEIGHT + ROW_HEIGHT * 4.0 + 5.0), 800.0),
@@ -415,7 +394,7 @@ mod tests {
         assert!(!menu.is_open());
         menu.click(vec2(10.0, 10.0), 800.0);
         assert_eq!(
-            menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 7.0 + 5.0), 800.0),
+            menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 5.0 + 5.0), 800.0),
             (true, Some(Action::Screenshot))
         );
     }

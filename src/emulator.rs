@@ -561,6 +561,18 @@ impl EmulatorCore {
 mod tests {
     use super::*;
 
+    fn basic_program(core: &mut EmulatorCore) -> Vec<u8> {
+        core.run_cycles(CPU_HZ * 15).unwrap();
+        for key in [(3, 0), (4, 0), (5, 0), (3, 0), (6, 0)] {
+            core.set_key(key.0, key.1, true).unwrap();
+            core.run_cycles(CPU_HZ / 5).unwrap();
+            core.set_key(key.0, key.1, false).unwrap();
+            core.run_cycles(CPU_HZ / 5).unwrap();
+        }
+        core.run_cycles(CPU_HZ).unwrap();
+        core.save_program_bytes().unwrap()
+    }
+
     #[test]
     fn border_luminance_matches_brightest_pixel_and_blank_signal() {
         let mut core = EmulatorCore::new();
@@ -746,15 +758,7 @@ mod tests {
         core.set_ram_size(RamSize::OneK);
         core.load_rom_bytes(include_bytes!("../rom/zx81.rom"))
             .unwrap();
-        core.run_cycles(CPU_HZ * 15).unwrap();
-        for key in [(3, 0), (4, 0), (5, 0), (3, 0), (6, 0)] {
-            core.set_key(key.0, key.1, true).unwrap();
-            core.run_cycles(CPU_HZ / 5).unwrap();
-            core.set_key(key.0, key.1, false).unwrap();
-            core.run_cycles(CPU_HZ / 5).unwrap();
-        }
-        core.run_cycles(CPU_HZ).unwrap();
-        let program = core.save_program_bytes().unwrap();
+        let program = basic_program(&mut core);
         assert_eq!(&program[0x407d - 0x4009..0x407f - 0x4009], &[0, 10]);
         let display_file = u16::from_le_bytes([program[3], program[4]]);
         for mode in [
@@ -811,48 +815,19 @@ mod tests {
     }
 
     #[test]
-    fn bundled_rom_autoloads_the_one_k_chess_tape() {
-        let mut core = EmulatorCore::new();
-        core.set_ram_size(RamSize::OneK);
-        core.load_rom_bytes(include_bytes!("../rom/zx81.rom"))
-            .unwrap();
-        let bytes = include_bytes!("../Games Library/1KZXChess.p").to_vec();
-        let mut loader = crate::autoload::AutoLoad::from_bytes(&mut core, bytes).unwrap();
-        for _ in 0..5000 {
-            let cycles = if loader.is_playing() {
-                core.run_cycles_until_tape_stops(CPU_HZ / 10).unwrap()
-            } else {
-                core.run_cycles(CPU_HZ / 60).unwrap()
-            };
-            if loader.advance(&mut core, cycles).unwrap() {
-                return;
-            }
-        }
-        panic!("1K chess tape did not finish loading");
-    }
-
-    #[test]
     fn instant_load_uses_rom_for_one_k_and_sixteen_k_programs() {
         use crate::autoload::{AutoLoad, LoadMode};
 
-        for (ram, program) in [
-            (
-                RamSize::OneK,
-                include_bytes!("../Games Library/1KZXChess.p").as_slice(),
-            ),
-            (
-                RamSize::SixteenK,
-                include_bytes!("../Games Library/3D MONSTER MAZE.p").as_slice(),
-            ),
-        ] {
+        for ram in [RamSize::OneK, RamSize::SixteenK] {
             let mut core = EmulatorCore::new();
             core.set_ram_size(ram);
             core.load_rom_bytes(include_bytes!("../rom/zx81.rom"))
                 .unwrap();
+            let program = basic_program(&mut core);
+            let display_file = u16::from_le_bytes([program[3], program[4]]);
             let mut loader =
                 AutoLoad::from_bytes_with_mode(&mut core, program.to_vec(), LoadMode::Instant)
                     .unwrap();
-            let display_file = u16::from_le_bytes([program[3], program[4]]);
             let mut complete = false;
             let mut tape_cycles = 0u64;
             for _ in 0..2000 {
@@ -881,10 +856,7 @@ mod tests {
             }
             assert!(complete, "instant load did not complete for {ram:?}");
             assert!(tape_cycles < u64::from(CPU_HZ), "tape was not skipped");
-            assert!(core.program_matches(program, display_file));
-            if ram == RamSize::SixteenK {
-                assert!(!core.basic_cursor_visible(), "self-start did not run");
-            }
+            assert!(core.program_matches(&program, display_file));
         }
     }
 
@@ -897,7 +869,7 @@ mod tests {
         core.load_rom_bytes(include_bytes!("../rom/zx81.rom"))
             .unwrap();
         *core.ram_pack_mut().unwrap() = RamPack::with_seed(12345);
-        let program = include_bytes!("../Games Library/3D MONSTER MAZE.p");
+        let program = basic_program(&mut core);
         let mut loader =
             AutoLoad::from_bytes_with_mode(&mut core, program.to_vec(), LoadMode::Instant).unwrap();
         let mut loaded = false;
@@ -914,7 +886,7 @@ mod tests {
         }
         assert!(loaded);
         let display = u16::from_le_bytes([program[3], program[4]]);
-        assert!(core.program_matches(program, display));
+        assert!(core.program_matches(&program, display));
         core.ram_pack_mut()
             .unwrap()
             .set_severity(WobbleSeverity::Extreme);
@@ -947,7 +919,11 @@ mod tests {
         core.load_rom_bytes(&[0; crate::memory::ROM_SIZE]).unwrap();
         core.run_cycles(1000).unwrap();
         let before = core.cpu_snapshot().unwrap().cycles;
-        let program = include_bytes!("../Games Library/1KZXChess.p").to_vec();
+        let mut source_core = EmulatorCore::new();
+        source_core
+            .load_rom_bytes(include_bytes!("../rom/zx81.rom"))
+            .unwrap();
+        let program = basic_program(&mut source_core);
         assert_eq!(
             AutoLoad::from_bytes_with_mode(&mut core, program, LoadMode::Instant)
                 .err()

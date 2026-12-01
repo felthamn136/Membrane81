@@ -669,32 +669,6 @@ impl App {
         }
     }
 
-    fn browse_games_library(&mut self, mode: LoadMode) {
-        let directory = match games_library_dir() {
-            Ok(directory) => directory,
-            Err(error) => {
-                self.notify(format!("Cannot open games library: {error}"));
-                return;
-            }
-        };
-        let dialog = rfd::AsyncFileDialog::new()
-            .set_title("Browse Membrane81 Games Library")
-            .add_filter("ZX81 program", &["p", "P"])
-            .set_directory(&directory);
-        #[cfg(target_os = "linux")]
-        let dialog = match linux_library_filename(&directory) {
-            Ok(filename) => dialog.set_file_name(filename),
-            Err(error) => {
-                self.notify(format!("Cannot open games library: {error}"));
-                return;
-            }
-        };
-        self.file_dialog = Some(PendingFileDialog {
-            future: Box::pin(dialog.pick_file()),
-            action: DialogAction::Open(mode),
-        });
-    }
-
     fn save_program(&mut self) {
         if self.autoload.is_some() {
             self.notify("Wait for the program to finish loading before saving.");
@@ -913,7 +887,6 @@ impl App {
                     }
                 }
             }
-            Some(Action::BrowseGamesLibrary(mode)) => self.browse_games_library(mode),
             Some(Action::Save) => self.save_program(),
             Some(Action::SaveWav) => self.save_program_as_wav(),
             Some(Action::Exit) => {
@@ -1589,62 +1562,6 @@ fn background_cover_rect(bounds: Rect, texture_size: Vec2) -> Rect {
     )
 }
 
-fn games_library_dir() -> std::io::Result<std::path::PathBuf> {
-    let mut candidates = vec![
-        std::path::PathBuf::from("Games Library"),
-        std::path::PathBuf::from("ZX81_Emulator/Games Library"),
-    ];
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(parent) = exe.parent() {
-            candidates.push(parent.join("Games Library"));
-            // Also check parent's parent (for cases where exe is in a bin/ subdirectory)
-            if let Some(grandparent) = parent.parent() {
-                candidates.push(grandparent.join("Games Library"));
-            }
-        }
-    }
-    candidates.push(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Games Library"));
-    resolve_games_library(candidates)
-}
-
-fn resolve_games_library(
-    candidates: impl IntoIterator<Item = std::path::PathBuf>,
-) -> std::io::Result<std::path::PathBuf> {
-    for candidate in candidates {
-        match std::fs::metadata(&candidate) {
-            Ok(metadata) if metadata.is_dir() => return candidate.canonicalize(),
-            Ok(_) => {}
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-                ) => {}
-            Err(error) => {
-                return Err(std::io::Error::new(
-                    error.kind(),
-                    format!("{}: {error}", candidate.display()),
-                ));
-            }
-        }
-    }
-    Err(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
-        "Games Library folder not found",
-    ))
-}
-
-#[cfg(target_os = "linux")]
-fn linux_library_filename(directory: &std::path::Path) -> std::io::Result<String> {
-    let directory = directory.to_str().ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "games library path is not valid UTF-8",
-        )
-    })?;
-    // rfd's Zenity fallback uses --filename instead of its starting directory.
-    Ok(format!("{}/", directory.trim_end_matches('/')))
-}
-
 fn scene_layout(bounds: Rect) -> (Rect, Rect, Rect) {
     let mut content = menu::content_rect(bounds.w, bounds.h);
     content.x += bounds.x;
@@ -2192,33 +2109,6 @@ mod tests {
             assert!(focused.w > normal.w * 1.25);
             assert!((focused.w / focused.h - 4.0 / 3.0).abs() < 0.00001);
         }
-    }
-
-    #[test]
-    fn games_library_resolution_finds_a_directory_and_reports_missing() {
-        let temporary = tempfile::tempdir().unwrap();
-        let missing = temporary.path().join("missing");
-        let file = temporary.path().join("file");
-        std::fs::write(&file, b"not a library").unwrap();
-        let library = temporary.path().join("Games Library");
-        std::fs::create_dir(&library).unwrap();
-        assert_eq!(
-            resolve_games_library([missing.clone(), file, library.clone()]).unwrap(),
-            library.canonicalize().unwrap()
-        );
-        assert_eq!(
-            resolve_games_library([missing]).unwrap_err().kind(),
-            std::io::ErrorKind::NotFound
-        );
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn library_picker_supplies_zenity_a_directory_path() {
-        assert_eq!(
-            linux_library_filename(std::path::Path::new("/tmp/Games Library")).unwrap(),
-            "/tmp/Games Library/"
-        );
     }
 
     #[test]

@@ -296,6 +296,21 @@ mod tests {
         bytes
     }
 
+    fn basic_program() -> Vec<u8> {
+        let mut core = EmulatorCore::new();
+        core.load_rom_bytes(include_bytes!("../rom/zx81.rom"))
+            .unwrap();
+        core.run_cycles(CPU_HZ * 15).unwrap();
+        for key in [(3, 0), (4, 0), (5, 0), (3, 0), (6, 0)] {
+            core.set_key(key.0, key.1, true).unwrap();
+            core.run_cycles(CPU_HZ / 5).unwrap();
+            core.set_key(key.0, key.1, false).unwrap();
+            core.run_cycles(CPU_HZ / 5).unwrap();
+        }
+        core.run_cycles(CPU_HZ).unwrap();
+        core.save_program_bytes().unwrap()
+    }
+
     #[test]
     fn rejects_invalid_files_and_requires_a_rom() {
         let mut core = EmulatorCore::new();
@@ -371,7 +386,7 @@ mod tests {
             wav_writer::write_wav,
         };
 
-        let file = include_bytes!("../Games Library/3D MONSTER MAZE.p");
+        let file = basic_program();
         let end = usize::from(u16::from_le_bytes([file[11], file[12]])) - 0x4009;
         let original = &file[..end];
         let directory = tempfile::tempdir().unwrap();

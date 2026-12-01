@@ -43,9 +43,6 @@ Section "Install"
   SetOutPath "$INSTDIR\assets"
   File /r "assets/*"
 
-  SetOutPath "$INSTDIR\Games Library"
-  File /r "Games Library/*"
-
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\membrane81.ico"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
