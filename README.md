@@ -1,15 +1,22 @@
-# Membrane81
+# Membrane81: Sinclair ZX81 Emulator for Linux and Windows
 
-<img src="assets/repository-banner.png" alt="Membrane81 ZX81 emulator repository banner" width="100%">
+<img src="assets/repository-banner.png" alt="Membrane81 Sinclair ZX81 emulator with CRT display, virtual keyboard and ZX81 BASIC" width="100%">
 
-Membrane81 is an experimental Sinclair ZX81 emulator built with Rust and
-Macroquad. It is designed for native Linux use and also targets Windows and
-macOS. The project explores ZX81 hardware, retro computing and AI-assisted
-development.
+**Membrane81 is a free, open-source Sinclair ZX81 emulator written in Rust with
+Macroquad.** It runs natively on Linux (AppImage and Flatpak) and also targets
+Windows. Use it to explore ZX81 BASIC, load `.p` and `.p81` programs
+and WAV tape recordings, and experience the classic 8-bit home computer with a
+CRT display, a virtual ZX81 keyboard and optional RAM Pack wobble.
+
+Keywords: ZX81 emulator, Sinclair ZX81, ZX81 BASIC, Z80, retro computing,
+8-bit home computer, `.p` and `.p81` files, ZX81 WAV tape, Rust, Macroquad,
+AppImage, Flatpak.
 
 The emulator loads `rom/zx81.rom` automatically when available. Without a ROM,
 it displays a visual simulation but cannot run programs. Emulation is not
-cycle-accurate, and software compatibility is not guaranteed.
+cycle-accurate, and software compatibility is not guaranteed. The ZX81 ROM is
+copyrighted and is not distributed with this project; supply a legally obtained
+8 KB ROM.
 
 Membrane81 was conceived, designed and developed by Neil Feltham using
 Microsoft Copilot AI, with architectural planning, testing and iterative
@@ -27,8 +34,9 @@ refinement.
 
 ## Features
 
+- Z80-based Sinclair ZX81 emulation with the original ROM and ZX81 BASIC.
 - Selectable 1K or 16K RAM and an optional RAM Pack wobble simulation.
-- Standard or instant loading of `.p` programs.
+- Standard or instant loading of `.p` and `.p81` programs.
 - WAV tape import and export, with optional sound during standard loading.
 - A virtual keyboard, CRT effects, fullscreen mode and CRT screenshots.
 - Pause, single-step, reset and a CPU debug overlay.
@@ -52,8 +60,7 @@ cargo run --release -- --rom /path/to/zx81.rom
 
 Linux builds require X11/XCB development libraries, ALSA development libraries
 (`libasound2-dev`) and a graphical session. File dialogs use the XDG desktop
-portal, with Zenity as a fallback. macOS builds require an Apple toolchain and
-SDK; no macOS installer is currently provided.
+portal, with Zenity as a fallback.
 
 ## Release packages
 
@@ -153,9 +160,11 @@ may not be visible when launched from the desktop.
 
 ### Loading and saving programs
 
-With a ROM loaded, choose **File > Load Program (.p)** or drop a `.p` file onto
-the window. **File > Open File Instantly** skips tape timing and requires a
-compatible ROM.
+With a ROM loaded, choose **File > Load Program (.p/.p81)** and select a
+`.p` or `.p81` file. A `.p81` may contain multiple named programs; the first
+program is loaded, and each filename terminator and program boundary is
+validated using `E_LINE`. **File > Open File Instantly** skips tape timing and
+requires a compatible ROM.
 
 Loading resets the machine and discards the current program. Files too large
 for the selected RAM are rejected before reset; select 16K for larger
@@ -272,8 +281,14 @@ Rick Dickinson. Close it with Escape or the window's close button.
   emulation. FAST mode blanks the display after a period without a display-file
   fetch. Curvature currently shades the edges rather than warping the image.
 - `.p` files are validated against their BASIC pointers. A single trailing byte
-  beyond `E_LINE` is ignored with a diagnostic. `.P81` and `.TAP` are not
-  supported.
+  beyond `E_LINE` is ignored with a diagnostic. `.p81` records are validated
+  using their high-bit filename terminator and `E_LINE` length; the first
+  program is loaded. Standard `.tap` blocks are validated for length and XOR
+  checksum, then rejected with an explanation because the common TAP format is
+  used for ZX Spectrum tapes rather than raw ZX81 `.p` images. Use `.p`,
+  `.p81`, or a ZX81 WAV tape recording instead. See the
+  [P81 format reference](https://k1.spdns.de/Develop/Projects/zasm/Info/O80%20and%20P81%20Format.txt)
+  and [TAP format reference](https://sinclair.wiki.zxnet.co.uk/wiki/TAP_format).
 - X11 file drops have been tested; Wayland file-manager drops have not been
   verified. Apart from optional tape loading sound, sound is not emulated.
 

@@ -47,7 +47,7 @@ pub enum Action {
 }
 
 const FILE: &[(&str, Action)] = &[
-    ("Load Program (.p)", Action::Open),
+    ("Load Program (.p/.p81)", Action::Open),
     ("Load WAV Tape...", Action::OpenWav),
     ("Open File Instantly", Action::OpenInstant),
     ("Save Program (.p)", Action::Save),
@@ -533,12 +533,12 @@ mod tests {
         );
         assert_eq!(menu.click(vec2(10.0, 10.0), 800.0), (true, None));
         assert_eq!(
-            menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 6.0 + 5.0), 800.0),
+            menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 4.0 + 5.0), 800.0),
             (true, Some(Action::SaveWav))
         );
         assert_eq!(menu.click(vec2(10.0, 10.0), 800.0), (true, None));
         assert_eq!(
-            menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 8.0 + 5.0), 800.0),
+            menu.click(vec2(30.0, BAR_HEIGHT + ROW_HEIGHT * 6.0 + 5.0), 800.0),
             (true, Some(Action::Exit))
         );
     }

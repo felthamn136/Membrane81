@@ -3,6 +3,7 @@ use std::io;
 use crate::{emulator::SCREEN_HEIGHT, emulator::SCREEN_WIDTH, memory::Memory};
 
 const DISPLAY_FILE_POINTER: u16 = 0x400c;
+const VARIABLES_POINTER: u16 = 0x4010;
 const CHARACTER_BASE: u16 = 0x1e00;
 const NEWLINE: u8 = 0x76;
 const ROWS: usize = 24;
@@ -22,8 +23,16 @@ pub fn render_display_file(memory: &Memory) -> io::Result<Vec<u8>> {
         ));
     }
     address += 1;
+    let variables = usize::from(u16::from_le_bytes([
+        memory.read8(VARIABLES_POINTER),
+        memory.read8(VARIABLES_POINTER + 1),
+    ]));
     let mut pixels = vec![255; SCREEN_WIDTH * SCREEN_HEIGHT];
     for row in 0..ROWS {
+        // A collapsed display file ends at VARS; the missing rows are blank.
+        if variables > usize::from(pointer) && address >= variables {
+            break;
+        }
         let mut terminated = false;
         for column in 0..=COLUMNS {
             if address >= 0x8000 {
@@ -138,5 +147,19 @@ mod tests {
         memory.write8(0x400d, 0x7f);
         memory.write8(0x7fff, NEWLINE);
         assert!(render_display_file(&memory).is_err());
+    }
+
+    #[test]
+    fn collapsed_display_file_leaves_missing_rows_blank() {
+        let mut memory = memory_with_display();
+        memory.write8(0x4101, 1);
+        memory.write8(0x4102, NEWLINE);
+        memory.write8(0x4103, NEWLINE);
+        memory.write8(0x4010, 0x04);
+        memory.write8(0x4011, 0x41);
+        memory.write8(0x4104, 0x80);
+        let pixels = render_display_file(&memory).unwrap();
+        assert_eq!(pixels[0], 0);
+        assert!(pixels[16 * SCREEN_WIDTH..].iter().all(|&p| p == 255));
     }
 }

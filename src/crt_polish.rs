@@ -17,7 +17,6 @@
 ///
 /// All effects are applied purely as presentation characteristics and never modify
 /// the underlying ZX81 framebuffer. Effects default to subtle, period-appropriate values.
-
 use macroquad::prelude::*;
 
 /// Configuration for CRT image polish effects
@@ -305,13 +304,7 @@ impl CrtPolish {
 
         let mut y = rect.y;
         while y < rect.y + rect.h {
-            draw_rectangle(
-                rect.x,
-                y,
-                rect.w,
-                1.0,
-                scanline_color,
-            );
+            draw_rectangle(rect.x, y, rect.w, 1.0, scanline_color);
             y += line_height;
         }
     }
@@ -413,7 +406,7 @@ impl CrtPolish {
         let freq1 = (x * 0.1 + y * 0.3 + seed * 10.0).sin();
         let freq2 = (x * 0.3 - y * 0.1 + seed * 20.0).sin();
         let freq3 = (x * 0.2 + y * 0.2 + seed * 15.0).sin();
-        
+
         (freq1 + freq2 + freq3) / 3.0 * 0.5 + 0.5
     }
 
@@ -434,7 +427,7 @@ impl CrtPolish {
                 let noise = self.noise_value(x, y, self.time_accumulator);
                 let brightness: f32 = if noise > 0.5 { 1.0 } else { 0.0 };
                 let alpha = noise_alpha * brightness;
-                
+
                 draw_rectangle(
                     x,
                     y,
@@ -461,7 +454,7 @@ impl CrtPolish {
         for i in 1..=4 {
             let inset = (i as f32) * softness / 4.0;
             let alpha = edge_color.a * (1.0 - (i as f32 / 4.0));
-            
+
             draw_rectangle(
                 rect.x + inset,
                 rect.y + inset,
@@ -469,7 +462,7 @@ impl CrtPolish {
                 1.0,
                 Color::new(0.0, 0.0, 0.0, alpha),
             );
-            
+
             draw_rectangle(
                 rect.x + inset,
                 rect.y + rect.h - inset - 1.0,
@@ -477,7 +470,7 @@ impl CrtPolish {
                 1.0,
                 Color::new(0.0, 0.0, 0.0, alpha),
             );
-            
+
             draw_rectangle(
                 rect.x + inset,
                 rect.y + inset,
@@ -485,7 +478,7 @@ impl CrtPolish {
                 (rect.h - 2.0 * inset).max(0.0),
                 Color::new(0.0, 0.0, 0.0, alpha),
             );
-            
+
             draw_rectangle(
                 rect.x + rect.w - inset - 1.0,
                 rect.y + inset,
@@ -606,7 +599,7 @@ mod tests {
     fn zero_brightness_disables_effects() {
         let polish = CrtPolish::new();
         let _rect = Rect::new(0.0, 0.0, 100.0, 100.0);
-        
+
         // This should not panic - effects are skipped when brightness is 0
         // We can't actually test drawing without macroquad context
         // So we just verify the config exists
@@ -636,15 +629,13 @@ mod tests {
 
     #[test]
     fn brightness_config_mutation_works() {
-        let config = CrtPolishConfig::default()
-            .with_brightness(0.5);
+        let config = CrtPolishConfig::default().with_brightness(0.5);
         assert_eq!(config.brightness, 0.5);
     }
 
     #[test]
     fn contrast_config_mutation_works() {
-        let config = CrtPolishConfig::default()
-            .with_contrast(2.0);
+        let config = CrtPolishConfig::default().with_contrast(2.0);
         assert_eq!(config.contrast, 2.0);
     }
 
@@ -653,7 +644,7 @@ mod tests {
         let mut polish = CrtPolish::new();
         polish.update(0.5);
         assert_eq!(polish.time_accumulator, 0.5);
-        
+
         polish.update(0.6);
         // Wraps at 1.0, so 0.5 + 0.6 - 1.0 = 0.1 (with possible float precision)
         assert!(polish.time_accumulator < 0.15 && polish.time_accumulator > 0.05);

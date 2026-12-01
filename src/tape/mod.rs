@@ -9,6 +9,7 @@ const GAP_CYCLES: u64 = 4389;
 
 pub mod decoder;
 pub mod encoder;
+mod file_formats;
 mod filters;
 pub mod pulse_detector;
 pub mod signal;
@@ -16,6 +17,10 @@ mod tape_image;
 pub mod wav_loader;
 pub mod wav_writer;
 pub use wav_loader::TapeError;
+
+pub(crate) fn program_file_bytes(path: &std::path::Path, bytes: &[u8]) -> io::Result<Vec<u8>> {
+    file_formats::program_bytes(path, bytes)
+}
 
 #[derive(Default)]
 pub struct Tape {

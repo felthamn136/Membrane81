@@ -323,10 +323,7 @@ mod tests {
                         }
                     }
                     assert!(pixels > 10, "label missing at scale {factor}");
-                    assert!(
-                        top as f32 >= 1534.0 * factor - 1.0,
-                        "label overlaps groove"
-                    );
+                    assert!(top as f32 >= 1534.0 * factor - 1.0, "label overlaps groove");
                     assert!(
                         (bottom as f32) < 1558.0 * factor + 1.0,
                         "label overlaps controls"
@@ -393,7 +390,10 @@ mod tests {
         let image = crate::crt::image_rect(screen);
         for x in [image.x.floor() as u32, (image.x + image.w).ceil() as u32] {
             for y in [image.y.floor() as u32, (image.y + image.h).ceil() as u32] {
-                assert!(artwork.get_pixel(x, y).a < 0.05, "framebuffer corner obscured");
+                assert!(
+                    artwork.get_pixel(x, y).a < 0.05,
+                    "framebuffer corner obscured"
+                );
             }
         }
 

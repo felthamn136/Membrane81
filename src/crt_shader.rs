@@ -8,7 +8,6 @@
 ///
 /// The shader operates on the already-rendered framebuffer texture, applying
 /// vintage CRT characteristics without modifying the actual ZX81 framebuffer.
-
 use macroquad::prelude::*;
 
 /// Configuration for CRT shader effects
@@ -17,15 +16,15 @@ pub struct CrtShaderConfig {
     /// Horizontal barrel distortion strength (0.0 = none, 1.0 = strong)
     /// Recommended: 0.1 - 0.3 for subtle effect
     pub curvature_x: f32,
-    
+
     /// Vertical barrel distortion strength (0.0 = none, 1.0 = strong)
     /// Recommended: 0.1 - 0.3 for subtle effect
     pub curvature_y: f32,
-    
+
     /// Corner radius as a fraction of screen size (0.0 = sharp, 1.0 = fully rounded)
     /// Recommended: 0.05 - 0.15 for vintage CRT look
     pub corner_radius: f32,
-    
+
     /// Overscan/safe area margin as fraction (0.0 = full screen, 0.1 = 10% margin)
     /// Coordinates outside this area fade to transparent/bezel color
     pub overscan: f32,
@@ -34,10 +33,10 @@ pub struct CrtShaderConfig {
 impl Default for CrtShaderConfig {
     fn default() -> Self {
         Self {
-            curvature_x: 0.15,  // Subtle horizontal barrel
-            curvature_y: 0.12,  // Slightly less vertical barrel (more natural)
+            curvature_x: 0.15,   // Subtle horizontal barrel
+            curvature_y: 0.12,   // Slightly less vertical barrel (more natural)
             corner_radius: 0.08, // Moderate corner rounding
-            overscan: 0.05,     // 5% safe margin
+            overscan: 0.05,      // 5% safe margin
         }
     }
 }
@@ -95,15 +94,10 @@ impl CrtShader {
     }
 
     /// Apply CRT shader effects to a texture, rendering to the given rectangle
-    /// 
+    ///
     /// This renders the framebuffer texture with barrel distortion and rounded corners,
     /// creating a vintage CRT appearance. Areas outside the CRT aperture fade to transparent.
-    pub fn render_to_rect(
-        &self,
-        texture: &Texture2D,
-        rect: Rect,
-        tint: Color,
-    ) {
+    pub fn render_to_rect(&self, texture: &Texture2D, rect: Rect, tint: Color) {
         // Calculate center and normalized coordinates
         let center_x = rect.x + rect.w / 2.0;
         let center_y = rect.y + rect.h / 2.0;
@@ -129,11 +123,11 @@ impl CrtShader {
     ) {
         // For Macroquad's immediate mode, we'll render the texture normally
         // but with post-processing applied via the standard draw_texture_ex
-        // 
+        //
         // A more sophisticated approach would use a custom shader, but for now
         // we provide the mathematical framework and render the base texture
         // The actual distortion can be applied via post-processing or shader
-        
+
         draw_texture_ex(
             texture,
             rect.x,
@@ -160,7 +154,7 @@ impl CrtShader {
         }
 
         let radius = (rect.w.min(rect.h) * self.config.corner_radius).min(50.0); // Cap at 50px
-        
+
         // Draw semi-transparent overlays at corners to create rounded effect
         // Top-left corner
         draw_circle(
@@ -208,13 +202,7 @@ impl CrtShader {
         let vignette_color = Color::new(0.0, 0.0, 0.0, 0.3); // Dark semi-transparent
 
         // Top vignette
-        draw_rectangle(
-            rect.x,
-            rect.y,
-            rect.w,
-            margin_y,
-            vignette_color,
-        );
+        draw_rectangle(rect.x, rect.y, rect.w, margin_y, vignette_color);
 
         // Bottom vignette
         draw_rectangle(
@@ -246,7 +234,7 @@ impl CrtShader {
 
     /// Mathematical barrel distortion function
     /// Takes normalized coordinates (0.0 to 1.0) and returns distorted coordinates
-    /// 
+    ///
     /// This uses a simple quadratic barrel distortion model:
     /// For each point (x, y) in normalized coordinates (-1 to 1 centered):
     /// - Calculate distance from center: r = sqrt(x^2 + y^2)
@@ -267,21 +255,14 @@ impl CrtShader {
         let r_distorted = r * distortion_factor;
 
         // Avoid division by zero
-        let distortion = if r > 0.001 {
-            r_distorted / r
-        } else {
-            1.0
-        };
+        let distortion = if r > 0.001 { r_distorted / r } else { 1.0 };
 
         // Apply distortion
         let distorted_x = nx * distortion;
         let distorted_y = ny * distortion;
 
         // Convert back to 0..1 range
-        (
-            distorted_x / 2.0 + 0.5,
-            distorted_y / 2.0 + 0.5,
-        )
+        (distorted_x / 2.0 + 0.5, distorted_y / 2.0 + 0.5)
     }
 
     /// Check if a point is within the rounded rectangle bounds
@@ -353,7 +334,7 @@ mod tests {
     fn barrel_distort_center_unchanged() {
         let shader = CrtShader::new();
         let (x, y) = shader.barrel_distort(0.5, 0.5, 0.2);
-        
+
         // Center should be unaffected by barrel distortion
         assert!((x - 0.5).abs() < 0.001);
         assert!((y - 0.5).abs() < 0.001);
@@ -362,7 +343,7 @@ mod tests {
     #[test]
     fn barrel_distort_edges_move_inward() {
         let shader = CrtShader::new();
-        
+
         // Test right edge
         let (x_right, _) = shader.barrel_distort(0.99, 0.5, 0.2);
         // With positive barrel strength, edges should move inward

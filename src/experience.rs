@@ -120,12 +120,12 @@ impl Experience {
             .extension()
             .and_then(|s| s.to_str())
             .is_some_and(|ext| {
-                ["p", "p81", "tap"]
+                ["p", "p81"]
                     .iter()
                     .any(|supported| ext.eq_ignore_ascii_case(supported))
             });
         if !valid {
-            return Err("unsupported file type (expected .p, .p81 or .tap)");
+            return Err("unsupported file type (expected .p or .p81)");
         }
         if matches!(
             self.screen,
@@ -263,6 +263,7 @@ mod tests {
         assert!(experience.insert_program(Path::new("demo.P81")).is_ok());
         assert_eq!(experience.filename.as_deref(), Some("demo.P81"));
         assert_eq!(experience.screen, ScreenState::Inserted);
+        assert!(experience.insert_program(Path::new("demo.tap")).is_err());
         assert!(experience.insert_program(Path::new("demo.exe")).is_err());
         experience.update(3.1);
         assert_eq!(experience.screen, ScreenState::Ready);

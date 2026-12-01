@@ -10,7 +10,6 @@
 /// 3. Inner CRT shadow (creates recession effect)
 /// 4. Glass surface (optional highlight)
 /// 5. Foreground bezel (control labels, reflections)
-
 use macroquad::prelude::*;
 
 /// Configuration for CRT composition and glass effects
@@ -44,12 +43,12 @@ pub struct CrtCompositionConfig {
 impl Default for CrtCompositionConfig {
     fn default() -> Self {
         Self {
-            inner_shadow_strength: 0.5,      // Moderate shadow for recession
-            shadow_blur_radius: 12.0,        // Soft edges, ~12px blur
-            edge_darkening: 0.3,             // Subtle edge tinting (30%)
-            glass_highlight_opacity: 0.04,   // Very subtle highlight (4%)
-            fresnel_strength: 0.15,          // Subtle fresnel effect
-            vignette_softness: 0.15,         // 15% of aperture size
+            inner_shadow_strength: 0.5,    // Moderate shadow for recession
+            shadow_blur_radius: 12.0,      // Soft edges, ~12px blur
+            edge_darkening: 0.3,           // Subtle edge tinting (30%)
+            glass_highlight_opacity: 0.04, // Very subtle highlight (4%)
+            fresnel_strength: 0.15,        // Subtle fresnel effect
+            vignette_softness: 0.15,       // 15% of aperture size
         }
     }
 }
@@ -161,13 +160,7 @@ impl CrtComposition {
         );
 
         // Left edge
-        draw_rectangle(
-            outer.x,
-            inner.y,
-            inner.x - outer.x,
-            inner.h,
-            color,
-        );
+        draw_rectangle(outer.x, inner.y, inner.x - outer.x, inner.h, color);
 
         // Right edge
         draw_rectangle(
@@ -233,13 +226,7 @@ impl CrtComposition {
         let vignette_color = Color::new(0.0, 0.0, 0.0, self.config.edge_darkening * 0.5);
 
         // Top vignette
-        draw_rectangle(
-            aperture.x,
-            aperture.y,
-            aperture.w,
-            margin,
-            vignette_color,
-        );
+        draw_rectangle(aperture.x, aperture.y, aperture.w, margin, vignette_color);
 
         // Bottom vignette
         draw_rectangle(
@@ -301,12 +288,8 @@ impl CrtComposition {
 
         // Optional fresnel-like effect along top edge
         if self.config.fresnel_strength > 0.001 {
-            let fresnel_color = Color::new(
-                1.0,
-                1.0,
-                1.0,
-                self.config.fresnel_strength * opacity * 0.3,
-            );
+            let fresnel_color =
+                Color::new(1.0, 1.0, 1.0, self.config.fresnel_strength * opacity * 0.3);
             draw_rectangle(
                 aperture.x,
                 aperture.y,
@@ -437,7 +420,10 @@ mod tests {
     fn builder_pattern_works() {
         let config = CrtCompositionConfig::with_shadow_strength(0.6);
         assert_eq!(config.inner_shadow_strength, 0.6);
-        assert_eq!(config.edge_darkening, CrtCompositionConfig::default().edge_darkening);
+        assert_eq!(
+            config.edge_darkening,
+            CrtCompositionConfig::default().edge_darkening
+        );
     }
 
     #[test]
@@ -472,10 +458,7 @@ mod tests {
         // Scaled at 0.5 brightness should have half the original opacity
         let mut scaled_config = config.clone();
         scaled_config.inner_shadow_strength *= 0.5;
-        assert_eq!(
-            scaled_config.inner_shadow_strength,
-            original_shadow * 0.5
-        );
+        assert_eq!(scaled_config.inner_shadow_strength, original_shadow * 0.5);
     }
 
     #[test]
@@ -483,7 +466,7 @@ mod tests {
         // Test that brightness scaling works - cannot call drawing functions in test
         let composition = CrtComposition::new();
         let config = composition.config().clone();
-        
+
         // Scaling to zero should disable effects
         let mut scaled_config = config.clone();
         scaled_config.inner_shadow_strength *= 0.0;

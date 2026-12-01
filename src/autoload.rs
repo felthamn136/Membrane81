@@ -64,17 +64,9 @@ impl AutoLoad {
         path: &Path,
         mode: LoadMode,
     ) -> io::Result<Self> {
-        if !path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("p"))
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "expected a .P file",
-            ));
-        }
-        Self::from_bytes_with_mode(core, std::fs::read(path)?, mode)
+        let file = std::fs::read(path)?;
+        let program = crate::tape::program_file_bytes(path, &file)?;
+        Self::from_bytes_with_mode(core, program, mode)
     }
 
     #[cfg(test)]
@@ -314,11 +306,17 @@ mod tests {
     #[test]
     fn rejects_invalid_files_and_requires_a_rom() {
         let mut core = EmulatorCore::new();
+        let directory = tempfile::tempdir().unwrap();
+        let tap = directory.path().join("program.tap");
+        let mut header = vec![0u8, 0];
+        header.extend_from_slice(b"DEMO      ");
+        header.extend_from_slice(&[0; 6]);
+        header.push(header.iter().fold(0, |sum, byte| sum ^ byte));
+        let mut bytes = (header.len() as u16).to_le_bytes().to_vec();
+        bytes.extend(header);
+        std::fs::write(&tap, bytes).unwrap();
         assert_eq!(
-            AutoLoad::from_path(&mut core, Path::new("program.tap"))
-                .err()
-                .unwrap()
-                .kind(),
+            AutoLoad::from_path(&mut core, &tap).err().unwrap().kind(),
             io::ErrorKind::Unsupported
         );
         assert_eq!(
@@ -338,6 +336,22 @@ mod tests {
                 .kind(),
             io::ErrorKind::InvalidData
         );
+    }
+
+    #[test]
+    fn loads_a_p81_file_through_the_path_entry_point() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("program.p81");
+        let mut bytes = b"DEMO".to_vec();
+        bytes.push(b'O' | 0x80);
+        bytes.extend(program());
+        std::fs::write(&path, bytes).unwrap();
+
+        let mut core = EmulatorCore::new();
+        core.load_rom_bytes(&[0; ROM_SIZE]).unwrap();
+        let _loader = AutoLoad::from_path(&mut core, &path).unwrap();
+
+        assert_eq!(core.tape_state(), (true, false));
     }
 
     #[test]

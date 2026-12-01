@@ -17,7 +17,6 @@
 /// - Rounding or curvature cannot crop framebuffer pixels
 /// - The display maintains a 4:3 presentation ratio
 /// - All components are reusable and configurable
-
 use macroquad::prelude::*;
 
 /// Configuration for the framebuffer rendering stage
@@ -92,7 +91,7 @@ impl SafeAreaConfig {
     pub fn calculate_safe_rect(&self, bounds: Rect) -> Rect {
         let inset_x = bounds.w * self.margin_x;
         let inset_y = bounds.h * self.margin_y;
-        
+
         Rect::new(
             bounds.x + inset_x,
             bounds.y + inset_y,
@@ -140,8 +139,8 @@ impl Default for CrtEffectsConfig {
             bloom_enabled: true,
             bloom_strength: 0.3,
             curvature_enabled: false,
-            curvature_x: 0.15,  // Subtle horizontal barrel distortion
-            curvature_y: 0.12,  // Slightly less vertical barrel (more natural)
+            curvature_x: 0.15,   // Subtle horizontal barrel distortion
+            curvature_y: 0.12,   // Slightly less vertical barrel (more natural)
             corner_radius: 0.08, // Moderate corner rounding
             flicker_enabled: true,
             flicker_strength: 0.035,
@@ -203,7 +202,12 @@ impl FramebufferTarget {
         push_camera_state();
         set_camera(&Camera2D {
             render_target: Some(self.target.clone()),
-            ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, self.config.width as f32, self.config.height as f32))
+            ..Camera2D::from_display_rect(Rect::new(
+                0.0,
+                0.0,
+                self.config.width as f32,
+                self.config.height as f32,
+            ))
         });
     }
 
@@ -281,12 +285,7 @@ impl FramebufferRenderer {
     }
 
     /// Render the framebuffer texture to the specified area
-    pub fn render(
-        &self,
-        texture: &Texture2D,
-        target_area: Rect,
-        tint: Color,
-    ) {
+    pub fn render(&self, texture: &Texture2D, target_area: Rect, tint: Color) {
         let display_rect = self.scaler.calculate_display_rect(target_area);
 
         draw_texture_ex(
@@ -343,16 +342,9 @@ impl RenderPipeline {
     }
 
     /// Render the framebuffer to the display area with optional tint
-    pub fn render_framebuffer(
-        &self,
-        target_area: Rect,
-        tint: Color,
-    ) {
-        self.renderer.render(
-            self.framebuffer.texture(),
-            target_area,
-            tint,
-        );
+    pub fn render_framebuffer(&self, target_area: Rect, tint: Color) {
+        self.renderer
+            .render(self.framebuffer.texture(), target_area, tint);
     }
 
     /// Get the logical display rect (accounting for aspect ratio)
@@ -420,11 +412,7 @@ impl RenderPipeline {
     }
 
     /// Render the framebuffer to the display area within safe margins
-    pub fn render_framebuffer_safe(
-        &self,
-        target_area: Rect,
-        tint: Color,
-    ) {
+    pub fn render_framebuffer_safe(&self, target_area: Rect, tint: Color) {
         // Calculate safe area first, then scale within that
         let safe_rect = self.safe_area_rect(target_area);
         self.render_framebuffer(safe_rect, tint);
@@ -464,13 +452,13 @@ mod tests {
     #[test]
     fn scaling_maintains_aspect_ratio() {
         let scaler = DisplayScaler::new(ScalingConfig::default());
-        
+
         // Wide area
         let wide = Rect::new(0.0, 0.0, 800.0, 400.0);
         let result = scaler.calculate_display_rect(wide);
         let aspect = result.w / result.h;
         assert!((aspect - 4.0 / 3.0).abs() < 0.001);
-        
+
         // Tall area
         let tall = Rect::new(0.0, 0.0, 400.0, 600.0);
         let result = scaler.calculate_display_rect(tall);
@@ -483,7 +471,7 @@ mod tests {
         let scaler = DisplayScaler::new(ScalingConfig::default());
         let target = Rect::new(100.0, 50.0, 800.0, 600.0);
         let result = scaler.calculate_display_rect(target);
-        
+
         // Should be centered within target
         assert!(result.x >= target.x);
         assert!(result.y >= target.y);
@@ -538,5 +526,4 @@ mod tests {
         assert_eq!(safe_area.margin_x, 0.0);
         assert_eq!(safe_area.margin_y, 0.0);
     }
-
 }

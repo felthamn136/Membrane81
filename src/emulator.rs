@@ -265,7 +265,7 @@ impl EmulatorCore {
         Ok(elapsed)
     }
 
-    /// Insert a .P tape; the ROM performs the actual load from the tape signal.
+    /// Insert a .P or .P81 program; the ROM performs the load from tape signal.
     pub fn load_program(&mut self, path: impl AsRef<Path>) -> io::Result<()> {
         let path = path.as_ref();
         if self.machine.is_none() {
@@ -274,18 +274,9 @@ impl EmulatorCore {
                 "no ZX81 ROM loaded",
             ));
         }
-        if !path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("p"))
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "only .P tapes are supported",
-            ));
-        }
-        let bytes = std::fs::read(path)?;
-        self.load_program_bytes(&bytes)
+        let file = std::fs::read(path)?;
+        let program = crate::tape::program_file_bytes(path, &file)?;
+        self.load_program_bytes(&program)
     }
 
     pub(crate) fn load_program_bytes(&mut self, bytes: &[u8]) -> io::Result<()> {
@@ -891,7 +882,7 @@ mod tests {
             .unwrap()
             .set_severity(WobbleSeverity::Extreme);
         let mut corrupted = false;
-        for _ in 0..100 {
+        for _ in 0..1000 {
             let pack = core.ram_pack_mut().unwrap();
             pack.set_enabled(true);
             pack.trigger_fault(WobbleFault::AddressGlitch);

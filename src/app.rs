@@ -5,6 +5,7 @@ use std::{
     io::Write,
     path::PathBuf,
     pin::Pin,
+    sync::{mpsc, Arc},
     task::{Context, Poll, Waker},
 };
 
@@ -196,7 +197,7 @@ pub async fn run() {
         Err(error) => eprintln!("Could not seed startup variation from the system clock: {error}"),
     }
     let manager = AssetManager::new();
-    
+
     // Initialize render pipeline with default screen rect
     // Will be recalculated during render based on actual window size
     let initial_screen_rect = Rect::new(
@@ -209,7 +210,7 @@ pub async fn run() {
     let crt_shader = CrtShader::new();
     let crt_polish = CrtPolish::new();
     let crt_calibration = CrtCalibration::new();
-    
+
     let mut app = App {
         bezel: manager.load_bezel_assets(),
         background: manager.load_texture_safe("red_grid.png"),
@@ -225,6 +226,7 @@ pub async fn run() {
         paused: false,
         cycle_credit: 0.0,
         display_error_reported: false,
+        display_error_frames: 0,
         file_dialog: None,
         pending_fullscreen: None,
         confirmation_selection: 0,
@@ -380,8 +382,43 @@ enum WavImportEvent {
     Complete(Result<Vec<u8>, String>),
 }
 
+type DialogFuture = Pin<Box<dyn Future<Output = Option<rfd::FileHandle>>>>;
+
+struct ThreadWaker(std::thread::Thread);
+
+impl std::task::Wake for ThreadWaker {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+/// Drive a native dialog on its own thread. Its first poll can block on D-Bus
+/// portal discovery, which would otherwise freeze the frame loop.
+fn spawn_dialog(
+    dialog: impl Future<Output = Option<rfd::FileHandle>> + Send + 'static,
+) -> DialogFuture {
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut dialog = Box::pin(dialog);
+        let waker = Waker::from(Arc::new(ThreadWaker(std::thread::current())));
+        let mut context = Context::from_waker(&waker);
+        let result = loop {
+            if let Poll::Ready(result) = dialog.as_mut().poll(&mut context) {
+                break result;
+            }
+            std::thread::park();
+        };
+        let _ = sender.send(result);
+    });
+    Box::pin(std::future::poll_fn(move |_| match receiver.try_recv() {
+        Ok(result) => Poll::Ready(result),
+        Err(mpsc::TryRecvError::Empty) => Poll::Pending,
+        Err(mpsc::TryRecvError::Disconnected) => Poll::Ready(None),
+    }))
+}
+
 struct PendingFileDialog {
-    future: Pin<Box<dyn Future<Output = Option<rfd::FileHandle>>>>,
+    future: DialogFuture,
     action: DialogAction,
 }
 
@@ -411,6 +448,7 @@ struct App {
     paused: bool,
     cycle_credit: f64,
     display_error_reported: bool,
+    display_error_frames: u32,
     file_dialog: Option<PendingFileDialog>,
     pending_fullscreen: Option<bool>,
     confirmation_selection: usize,
@@ -660,7 +698,8 @@ impl App {
     }
 
     fn file_dialog() -> rfd::AsyncFileDialog {
-        let dialog = rfd::AsyncFileDialog::new().add_filter("ZX81 program", &["p", "P"]);
+        let dialog =
+            rfd::AsyncFileDialog::new().add_filter("ZX81 program", &["p", "P", "p81", "P81"]);
         if let Some(home) = dirs::home_dir() {
             dialog.set_directory(home)
         } else {
@@ -683,7 +722,7 @@ impl App {
         };
         let dialog = Self::file_dialog().set_file_name("program.p");
         self.file_dialog = Some(PendingFileDialog {
-            future: Box::pin(dialog.save_file()),
+            future: spawn_dialog(dialog.save_file()),
             action: DialogAction::SaveProgram(bytes),
         });
     }
@@ -709,7 +748,7 @@ impl App {
             .add_filter("WAV audio", &["wav", "WAV"])
             .set_file_name("program.wav");
         self.file_dialog = Some(PendingFileDialog {
-            future: Box::pin(dialog.save_file()),
+            future: spawn_dialog(dialog.save_file()),
             action: DialogAction::SaveWav(bytes),
         });
     }
@@ -766,7 +805,7 @@ impl App {
             .add_filter("PNG image", &["png"])
             .set_file_name("screenshot.png");
         self.file_dialog = Some(PendingFileDialog {
-            future: Box::pin(dialog.save_file()),
+            future: spawn_dialog(dialog.save_file()),
             action: DialogAction::SaveScreenshot(screenshot),
         });
     }
@@ -852,7 +891,7 @@ impl App {
         match action {
             Some(Action::Open) => {
                 self.file_dialog = Some(PendingFileDialog {
-                    future: Box::pin(Self::file_dialog().pick_file()),
+                    future: spawn_dialog(Self::file_dialog().pick_file()),
                     action: DialogAction::Open(LoadMode::Standard),
                 });
             }
@@ -861,13 +900,13 @@ impl App {
                     .set_title("Load WAV Tape")
                     .add_filter("WAV audio", &["wav", "WAV"]);
                 self.file_dialog = Some(PendingFileDialog {
-                    future: Box::pin(dialog.pick_file()),
+                    future: spawn_dialog(dialog.pick_file()),
                     action: DialogAction::OpenWav,
                 });
             }
             Some(Action::OpenInstant) => {
                 self.file_dialog = Some(PendingFileDialog {
-                    future: Box::pin(Self::file_dialog().pick_file()),
+                    future: spawn_dialog(Self::file_dialog().pick_file()),
                     action: DialogAction::Open(LoadMode::Instant),
                 });
             }
@@ -1202,12 +1241,20 @@ impl App {
     fn refresh_emulator_display(&mut self) {
         if let Err(error) = self.emulator.refresh_display() {
             let cycles = self.emulator.cpu_snapshot().map_or(0, |cpu| cpu.cycles);
-            if cycles >= 3_250_000 && !self.display_error_reported && self.autoload.is_none() {
+            // The ROM rewrites the display file while editing, so only report
+            // failures that persist across many frames.
+            self.display_error_frames = self.display_error_frames.saturating_add(1);
+            if cycles >= 3_250_000
+                && self.display_error_frames >= 150
+                && !self.display_error_reported
+                && self.autoload.is_none()
+            {
                 self.display_error_reported = true;
                 self.notify(format!("Cannot decode ZX81 display: {error}"));
             }
         } else {
             self.display_error_reported = false;
+            self.display_error_frames = 0;
         }
     }
 
@@ -1257,9 +1304,7 @@ impl App {
         );
         let scaling = Scaling::fit(monitor_area, bezel::SCENE_BOUNDS);
         let monitor = scaling.rect(bezel::SCENE_BOUNDS);
-        if !self.state.screen_focused
-            && (self.title.is_none() || self.bezel.tv_cabinet.is_none())
-        {
+        if !self.state.screen_focused && (self.title.is_none() || self.bezel.tv_cabinet.is_none()) {
             draw_scene_title(scene, monitor, self.title.as_ref());
         }
         let crt_scaling = if self.state.screen_focused {
@@ -1331,11 +1376,11 @@ impl App {
                         draw_rectangle(screen.x, screen.y, screen.w, screen.h, BLACK);
                     }
                     self.crt.draw_screen_frame(screen, border_luminance);
-                    
+
                     // Begin rendering ZX81 display to off-screen framebuffer
                     self.render_pipeline.begin_framebuffer_render();
                     clear_background(BLACK);
-                    
+
                     let jitter = if self.experience.screen == ScreenState::Booting {
                         let t = self.experience.startup_fraction();
                         if (1.5 / 3.5..2.5 / 3.5).contains(&t) {
@@ -1349,13 +1394,18 @@ impl App {
                     } else {
                         0.0
                     };
-                    
+
                     // Render the ZX81 display in logical 256x192 framebuffer coordinates.
                     // Screen-space or CRT-safe-area coordinates belong only to presentation.
                     let display_rect = self.render_pipeline.logical_framebuffer_rect();
                     self.emulator.render_screen(
                         Rect::new(
-                            display_rect.x + if wobble_visual { display_rect.w * 0.002 } else { 0.0 },
+                            display_rect.x
+                                + if wobble_visual {
+                                    display_rect.w * 0.002
+                                } else {
+                                    0.0
+                                },
                             display_rect.y,
                             display_rect.w,
                             display_rect.h,
@@ -1370,10 +1420,10 @@ impl App {
                             vertical_jitter: jitter,
                         },
                     );
-                    
+
                     // End rendering to framebuffer and restore the scene camera
                     self.render_pipeline.end_framebuffer_render();
-                    
+
                     // Update CRT shader config from pipeline
                     let curvature_config = crate::crt_shader::CrtShaderConfig {
                         curvature_x: self.render_pipeline.curvature_x(),
@@ -1382,7 +1432,7 @@ impl App {
                         overscan: 0.05,
                     };
                     self.crt_shader.set_config(curvature_config);
-                    
+
                     if self.render_pipeline.crt_effects().curvature_enabled {
                         self.crt_shader.render_to_rect(
                             self.render_pipeline.framebuffer.texture(),
@@ -1392,7 +1442,7 @@ impl App {
                     } else {
                         self.render_pipeline.render_framebuffer(image, WHITE);
                     }
-                    
+
                     if self.autoload.as_ref().is_some_and(AutoLoad::is_playing) {
                         if let Some(tape) = self.emulator.tape() {
                             self.crt.draw_loading_lines(image, tape, effects.brightness);
@@ -1485,20 +1535,17 @@ impl App {
                 self.paused,
                 ui_font,
             );
-            
+
             // CRT Calibration overlays - only draw if calibration is explicitly enabled
             if self.crt_calibration.is_enabled() {
                 let shader_config = self.crt_shader.config();
                 let polish_config = self.crt_polish.config();
                 let safe_area_x = shader_config.overscan;
                 let safe_area_y = shader_config.overscan;
-                
-                self.crt_calibration.draw_all_overlays(
-                    aperture,
-                    safe_area_x,
-                    safe_area_y,
-                );
-                
+
+                self.crt_calibration
+                    .draw_all_overlays(aperture, safe_area_x, safe_area_y);
+
                 self.crt_calibration.draw_control_panel(
                     safe_area_x,
                     safe_area_y,
@@ -1876,7 +1923,7 @@ mod tests {
         const CHILD: &str = "ZX81_TEST_ASYNC_PICKER_CHILD";
         if std::env::var_os(CHILD).is_some() {
             let mut dialog = PendingFileDialog {
-                future: Box::pin(rfd::AsyncFileDialog::new().pick_file()),
+                future: spawn_dialog(rfd::AsyncFileDialog::new().pick_file()),
                 action: DialogAction::Open(LoadMode::Standard),
             };
             let start = std::time::Instant::now();
@@ -2332,7 +2379,9 @@ mod tests {
             let capture = finish_screenshot_capture(&target, frame).unwrap();
             assert_eq!(capture.get_pixel(0, 0).0, [0, 0, 255, 255]);
             assert_eq!(
-                capture.get_pixel(capture.width() / 2, capture.height() / 2).0,
+                capture
+                    .get_pixel(capture.width() / 2, capture.height() / 2)
+                    .0,
                 [255; 4]
             );
 
@@ -2414,6 +2463,7 @@ mod tests {
                 paused: false,
                 cycle_credit: 0.0,
                 display_error_reported: false,
+                display_error_frames: 0,
                 file_dialog: None,
                 pending_fullscreen: None,
                 confirmation_selection: 0,
@@ -2463,7 +2513,8 @@ mod tests {
             app.emulator
                 .write_display_buffer(&vec![
                     255;
-                    crate::emulator::SCREEN_WIDTH * crate::emulator::SCREEN_HEIGHT
+                    crate::emulator::SCREEN_WIDTH
+                        * crate::emulator::SCREEN_HEIGHT
                 ])
                 .unwrap();
             for focused in [false, true] {
@@ -2473,11 +2524,12 @@ mod tests {
                 let capture = app.pending_screenshot.take().unwrap();
                 for x in [10, 20, 50, 80, 90] {
                     for y in [10, 20, 50, 80, 90] {
-                        let pixel = capture.get_pixel(
-                            capture.width() * x / 100,
-                            capture.height() * y / 100,
+                        let pixel = capture
+                            .get_pixel(capture.width() * x / 100, capture.height() * y / 100);
+                        assert!(
+                            pixel.0[0] > 245,
+                            "unexpected layer at {x}%, {y}%: {pixel:?}"
                         );
-                        assert!(pixel.0[0] > 245, "unexpected layer at {x}%, {y}%: {pixel:?}");
                     }
                 }
                 if focused {

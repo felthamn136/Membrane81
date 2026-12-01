@@ -9,7 +9,6 @@
 /// - Center point marker
 /// - Corner and edge position markers
 /// - Cursor position test points
-
 use macroquad::prelude::*;
 
 /// Configuration for CRT calibration debug mode
@@ -228,7 +227,14 @@ impl CrtCalibration {
         );
 
         let color = Color::new(0.0, 1.0, 1.0, self.config.overlay_opacity);
-        draw_rectangle_lines(safe_rect.x, safe_rect.y, safe_rect.w, safe_rect.h, 2.0, color);
+        draw_rectangle_lines(
+            safe_rect.x,
+            safe_rect.y,
+            safe_rect.w,
+            safe_rect.h,
+            2.0,
+            color,
+        );
         // Label
         draw_text_ex(
             "SAFE AREA",
@@ -278,8 +284,22 @@ impl CrtCalibration {
 
         // Draw crosshair
         let size = 20.0;
-        draw_line(center_x - size, center_y, center_x + size, center_y, 2.0, color);
-        draw_line(center_x, center_y - size, center_x, center_y + size, 2.0, color);
+        draw_line(
+            center_x - size,
+            center_y,
+            center_x + size,
+            center_y,
+            2.0,
+            color,
+        );
+        draw_line(
+            center_x,
+            center_y - size,
+            center_x,
+            center_y + size,
+            2.0,
+            color,
+        );
         draw_circle_lines(center_x, center_y, 5.0, 2.0, color);
         // Label
         draw_text_ex(
@@ -445,7 +465,7 @@ impl CrtCalibration {
             draw_rectangle_lines(*x - 5.0, *y - 5.0, 10.0, 10.0, 1.0, color);
             draw_line(*x - cursor_size, *y, *x + cursor_size, *y, 1.0, color);
             draw_line(*x, *y - cursor_size, *x, *y + cursor_size, 1.0, color);
-            
+
             // Small label
             draw_text_ex(
                 label,
@@ -462,12 +482,7 @@ impl CrtCalibration {
     }
 
     /// Draw all calibration overlays
-    pub fn draw_all_overlays(
-        &self,
-        aperture: Rect,
-        safe_area_x: f32,
-        safe_area_y: f32,
-    ) {
+    pub fn draw_all_overlays(&self, aperture: Rect, safe_area_x: f32, safe_area_y: f32) {
         if !self.config.enabled {
             return;
         }
@@ -545,7 +560,7 @@ impl CrtCalibration {
         for (i, param) in params.iter().enumerate() {
             let y = panel_y + 40.0 + (i as f32) * line_height;
             let is_selected = i == self.selected_parameter;
-            
+
             if is_selected {
                 draw_rectangle(
                     panel_x + 2.0,
@@ -606,9 +621,16 @@ impl CrtCalibration {
     }
 
     /// Draw a dashed rectangle
-    fn draw_dashed_rect(&self, rect: Rect, thickness: f32, color: Color, dash_len: f32, gap_len: f32) {
+    fn draw_dashed_rect(
+        &self,
+        rect: Rect,
+        thickness: f32,
+        color: Color,
+        dash_len: f32,
+        gap_len: f32,
+    ) {
         let total = dash_len + gap_len;
-        
+
         // Top edge
         let mut x = rect.x;
         while x < rect.x + rect.w {
@@ -616,15 +638,22 @@ impl CrtCalibration {
             draw_line(x, rect.y, next_x, rect.y, thickness, color);
             x += total;
         }
-        
+
         // Bottom edge
         let mut x = rect.x;
         while x < rect.x + rect.w {
             let next_x = (x + dash_len).min(rect.x + rect.w);
-            draw_line(x, rect.y + rect.h, next_x, rect.y + rect.h, thickness, color);
+            draw_line(
+                x,
+                rect.y + rect.h,
+                next_x,
+                rect.y + rect.h,
+                thickness,
+                color,
+            );
             x += total;
         }
-        
+
         // Left edge
         let mut y = rect.y;
         while y < rect.y + rect.h {
@@ -632,12 +661,19 @@ impl CrtCalibration {
             draw_line(rect.x, y, rect.x, next_y, thickness, color);
             y += total;
         }
-        
+
         // Right edge
         let mut y = rect.y;
         while y < rect.y + rect.h {
             let next_y = (y + dash_len).min(rect.y + rect.h);
-            draw_line(rect.x + rect.w, y, rect.x + rect.w, next_y, thickness, color);
+            draw_line(
+                rect.x + rect.w,
+                y,
+                rect.x + rect.w,
+                next_y,
+                thickness,
+                color,
+            );
             y += total;
         }
     }
@@ -725,12 +761,10 @@ mod tests {
 
     #[test]
     fn opacity_clamps_correctly() {
-        let config = CrtCalibrationConfig::default()
-            .with_opacity(2.0);
+        let config = CrtCalibrationConfig::default().with_opacity(2.0);
         assert_eq!(config.overlay_opacity, 1.0);
-        
-        let config = CrtCalibrationConfig::default()
-            .with_opacity(-0.5);
+
+        let config = CrtCalibrationConfig::default().with_opacity(-0.5);
         assert_eq!(config.overlay_opacity, 0.0);
     }
 
@@ -740,7 +774,7 @@ mod tests {
             .toggle_framebuffer_bounds()
             .toggle_safe_area_bounds()
             .toggle_corner_markers();
-        
+
         assert!(config.show_framebuffer_bounds);
         assert!(config.show_safe_area_bounds);
         assert!(config.show_corner_markers);
@@ -759,13 +793,13 @@ mod tests {
     fn calibration_enable_disable_works() {
         let mut calib = CrtCalibration::new();
         assert!(!calib.is_enabled());
-        
+
         calib.enable();
         assert!(calib.is_enabled());
-        
+
         calib.disable();
         assert!(!calib.is_enabled());
-        
+
         calib.toggle();
         assert!(calib.is_enabled());
     }
@@ -774,14 +808,14 @@ mod tests {
     fn parameter_navigation_wraps() {
         let mut calib = CrtCalibration::new();
         assert_eq!(calib.selected_parameter(), 0);
-        
+
         calib.next_parameter(10);
         assert_eq!(calib.selected_parameter(), 1);
-        
+
         calib.next_parameter(10);
         calib.next_parameter(10);
         assert_eq!(calib.selected_parameter(), 3);
-        
+
         // Wrap around
         for _ in 0..7 {
             calib.next_parameter(10);
@@ -792,13 +826,13 @@ mod tests {
     #[test]
     fn parameter_adjustment_clamps() {
         let mut calib = CrtCalibration::new();
-        
+
         calib.adjust_parameter(2.0);
         assert_eq!(calib.parameter_adjustment(), 1.0); // Clamped to max
-        
+
         calib.reset_adjustment();
         assert_eq!(calib.parameter_adjustment(), 0.0);
-        
+
         calib.adjust_parameter(-2.0);
         assert_eq!(calib.parameter_adjustment(), -1.0); // Clamped to min
     }
@@ -807,15 +841,14 @@ mod tests {
     fn prev_parameter_wraps_at_start() {
         let mut calib = CrtCalibration::new();
         assert_eq!(calib.selected_parameter(), 0);
-        
+
         calib.prev_parameter(10);
         assert_eq!(calib.selected_parameter(), 9); // Wrapped to end
     }
 
     #[test]
     fn config_with_custom_opacity() {
-        let config = CrtCalibrationConfig::default()
-            .with_opacity(0.3);
+        let config = CrtCalibrationConfig::default().with_opacity(0.3);
         assert_eq!(config.overlay_opacity, 0.3);
     }
 }
