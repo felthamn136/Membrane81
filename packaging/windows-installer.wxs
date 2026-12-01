@@ -7,6 +7,7 @@
     <?define RegistryRoot = "HKCU"?>
     <?define RegistryKey = "Software\Membrane81\WiX-Portable"?>
     <?define LegacyRegistryKey = "Software\Emulator-81\WiX-Portable"?>
+    <?define LicensesComponentGuid = "2f5e742b-3c84-4f4a-a103-201897cf30cd"?>
   <?else?>
     <?define PackageName = "Membrane81"?>
     <?define PackageUpgradeCode = "e6056ddc-a567-499a-b5ee-09f8974aedf5"?>
@@ -15,6 +16,7 @@
     <?define RegistryRoot = "HKLM"?>
     <?define RegistryKey = "Software\Membrane81\WiX"?>
     <?define LegacyRegistryKey = "Software\Emulator-81\WiX"?>
+    <?define LicensesComponentGuid = "6a109d91-dc34-470f-83d2-9443a8c634df"?>
   <?endif?>
   <Package Name="$(PackageName)" Manufacturer="Neil Feltham" Version="0.1.0"
            UpgradeCode="$(PackageUpgradeCode)" Scope="$(PackageScope)">
@@ -115,7 +117,7 @@
       <Component Directory="RomFolder">
         <File Source="$(ProjectRoot)\rom\zx81.rom" KeyPath="yes" />
       </Component>
-      <Component Directory="LicensesFolder">
+      <Component Directory="LicensesFolder" Guid="$(LicensesComponentGuid)">
         <File Source="$(ProjectRoot)\LICENCE.mb" Name="Membrane81-LICENCE.txt" KeyPath="yes" />
         <File Source="$(ProjectRoot)\THIRD_PARTY_NOTICES.md" />
         <File Source="$(ProjectRoot)\The ZX81 ROM remains copyrighted material and is not covered by this project.md"
