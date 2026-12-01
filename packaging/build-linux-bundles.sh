@@ -38,7 +38,15 @@ mkdir -p "$flatpak_build/files/bin" \
 cp "$binary" "$flatpak_build/files/bin/"
 cp -R assets rom "$flatpak_build/files/bin/"
 mkdir -p "$flatpak_build/files/bin/licenses"
+cp LICENCE.mb "$flatpak_build/files/bin/licenses/Membrane81-LICENCE.txt"
+cp THIRD_PARTY_NOTICES.md "$flatpak_build/files/bin/licenses/"
+cp "The ZX81 ROM remains copyrighted material and is not covered by this project.md" \
+  "$flatpak_build/files/bin/licenses/ZX81-ROM-NOTICE.md"
 cp vendor/z80/LICENSE "$flatpak_build/files/bin/licenses/z80-LICENSE.txt"
+cp vendor/miniquad/LICENSE-MIT \
+  "$flatpak_build/files/bin/licenses/miniquad-LICENSE-MIT.txt"
+cp vendor/miniquad/LICENSE-APACHE \
+  "$flatpak_build/files/bin/licenses/miniquad-LICENSE-APACHE.txt"
 cp "packaging/$app_id.desktop" "$flatpak_build/files/share/applications/"
 cp packaging/membrane81-icon.png \
   "$flatpak_build/files/share/icons/hicolor/512x512/apps/$app_id.png"
@@ -67,7 +75,15 @@ chmod +x "$snap_stage/bin/membrane81"
 cp "$binary" "$snap_stage/usr/bin/"
 cp -R assets rom "$snap_stage/usr/bin/"
 mkdir -p "$snap_stage/usr/bin/licenses"
+cp LICENCE.mb "$snap_stage/usr/bin/licenses/Membrane81-LICENCE.txt"
+cp THIRD_PARTY_NOTICES.md "$snap_stage/usr/bin/licenses/"
+cp "The ZX81 ROM remains copyrighted material and is not covered by this project.md" \
+  "$snap_stage/usr/bin/licenses/ZX81-ROM-NOTICE.md"
 cp vendor/z80/LICENSE "$snap_stage/usr/bin/licenses/z80-LICENSE.txt"
+cp vendor/miniquad/LICENSE-MIT \
+  "$snap_stage/usr/bin/licenses/miniquad-LICENSE-MIT.txt"
+cp vendor/miniquad/LICENSE-APACHE \
+  "$snap_stage/usr/bin/licenses/miniquad-LICENSE-APACHE.txt"
 (
   cd "$work/snap-debs"
   apt-get download libxi6 xkb-data libasound2t64 libasound2-data libasound2-plugins \

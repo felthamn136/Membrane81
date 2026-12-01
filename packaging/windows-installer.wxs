@@ -116,7 +116,13 @@
         <File Source="$(ProjectRoot)\rom\zx81.rom" KeyPath="yes" />
       </Component>
       <Component Directory="LicensesFolder">
-        <File Source="$(ProjectRoot)\vendor\z80\LICENSE" Name="z80-LICENSE.txt" KeyPath="yes" />
+        <File Source="$(ProjectRoot)\LICENCE.mb" Name="Membrane81-LICENCE.txt" KeyPath="yes" />
+        <File Source="$(ProjectRoot)\THIRD_PARTY_NOTICES.md" />
+        <File Source="$(ProjectRoot)\The ZX81 ROM remains copyrighted material and is not covered by this project.md"
+              Name="ZX81-ROM-NOTICE.md" />
+        <File Source="$(ProjectRoot)\vendor\z80\LICENSE" Name="z80-LICENSE.txt" />
+        <File Source="$(ProjectRoot)\vendor\miniquad\LICENSE-MIT" Name="miniquad-LICENSE-MIT.txt" />
+        <File Source="$(ProjectRoot)\vendor\miniquad\LICENSE-APACHE" Name="miniquad-LICENSE-APACHE.txt" />
       </Component>
       <Files Directory="AssetsFolder" Include="$(ProjectRoot)\assets\**" />
       <!-- Keep the component enabled during maintenance and uninstall when it was installed. -->

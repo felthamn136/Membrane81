@@ -32,7 +32,14 @@ if [ "${1:-}" != "--windows-only" ]; then
   cp -R assets "$appdir/usr/bin/"
   cp -R rom "$appdir/usr/bin/"
   mkdir -p "$appdir/usr/bin/licenses"
+  cp LICENCE.mb "$appdir/usr/bin/licenses/Membrane81-LICENCE.txt"
+  cp THIRD_PARTY_NOTICES.md "$appdir/usr/bin/licenses/"
+  cp "The ZX81 ROM remains copyrighted material and is not covered by this project.md" \
+    "$appdir/usr/bin/licenses/ZX81-ROM-NOTICE.md"
   cp vendor/z80/LICENSE "$appdir/usr/bin/licenses/z80-LICENSE.txt"
+  cp vendor/miniquad/LICENSE-MIT "$appdir/usr/bin/licenses/miniquad-LICENSE-MIT.txt"
+  cp vendor/miniquad/LICENSE-APACHE \
+    "$appdir/usr/bin/licenses/miniquad-LICENSE-APACHE.txt"
   cp packaging/AppRun "$appdir/AppRun"
   chmod +x "$appdir/AppRun"
   cp packaging/Membrane81.desktop "$appdir/"
@@ -55,7 +62,14 @@ mkdir -p "$portable"
 cp "$target_dir/x86_64-pc-windows-gnu/release/membrane81.exe" "$portable/"
 cp -R assets rom "$portable/"
 mkdir -p "$portable/licenses"
+cp LICENCE.mb "$portable/licenses/Membrane81-LICENCE.txt"
+cp THIRD_PARTY_NOTICES.md "$portable/licenses/"
+cp "The ZX81 ROM remains copyrighted material and is not covered by this project.md" \
+  "$portable/licenses/ZX81-ROM-NOTICE.md"
 cp vendor/z80/LICENSE "$portable/licenses/z80-LICENSE.txt"
+cp vendor/miniquad/LICENSE-MIT "$portable/licenses/miniquad-LICENSE-MIT.txt"
+cp vendor/miniquad/LICENSE-APACHE \
+  "$portable/licenses/miniquad-LICENSE-APACHE.txt"
 (
   cd "$portable"
   zip -qr "$appdir/Membrane81-Windows-Portable-x86_64.zip" .

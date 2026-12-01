@@ -23,6 +23,7 @@ refinement.
 - [Using the emulator](#using-the-emulator)
 - [Compatibility and limitations](#compatibility-and-limitations)
 - [Development](#development)
+- [License](#license)
 
 ## Features
 
@@ -135,7 +136,8 @@ msiexec /i dist\Membrane81-Setup.msi INSTALLFOLDER="C:\Membrane81"
 ### Windows portable
 
 Extract `dist/Membrane81-Windows-Portable-x86_64.zip` and run
-`membrane81.exe`. Keep the `assets` and `rom` folders alongside the executable.
+`membrane81.exe`. Keep the `assets`, `rom` and `licenses` folders alongside
+the executable.
 
 Alternatively, `dist/Membrane81-Portable-Setup.msi` installs a separate
 per-user copy under `%LOCALAPPDATA%\Membrane81 Portable`, with the same
@@ -259,7 +261,9 @@ Rick Dickinson. Close it with Escape or the window's close button.
 
 - The release packages include an 8 KB ZX81 ROM. The
   [ZX80/ZX81 ROM archive](https://github.com/spectrumforeveryone/zx-roms/tree/main/zx80-81)
-  states that its ROMs are used with permission from Nine Tiles.
+  reports that its ROMs are used with permission from Nine Tiles. The precise
+  scope of that permission has not been independently confirmed; see the
+  [ZX81 ROM distribution notice](The%20ZX81%20ROM%20remains%20copyrighted%20material%20and%20is%20not%20covered%20by%20this%20project.md).
 - The ZX81 550 and 649 ROMs have been tested through boot, BASIC entry and
   generated `.p` tape loading. Other ROMs and programs have not been
   comprehensively tested. Rocket Man currently loads but displays a blank
@@ -337,6 +341,12 @@ The vendored `z80` core provides CPU execution; its license is in
 
 ## License
 
-The project is released under the [Unlicense](LICENSE). Vendored dependencies
-and bundled assets may have their own licenses; see
-[Third-party notices](THIRD_PARTY_NOTICES.md).
+The project's original source code is licensed under the [MIT License](LICENCE.mb).
+That license does not cover the ZX81 ROM or other third-party material. See
+[Third-party notices](THIRD_PARTY_NOTICES.md) and the
+[ZX81 ROM distribution notice](The%20ZX81%20ROM%20remains%20copyrighted%20material%20and%20is%20not%20covered%20by%20this%20project.md)
+for details. Builds made with the current packaging scripts include project
+and vendored-code license texts and notices in their `licenses` directory.
+The Roboto font's license and notice are included under `assets/fonts`.
+The bundled portrait and memorial images listed in the third-party notices
+are copyright (c) Neil Feltham, the repository maintainer.
