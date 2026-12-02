@@ -43,6 +43,9 @@ refinement.
 
 Historical CRT development notes and test plans are in the
 [CRT documentation folder](Project%20Documentation/CRT/).
+The full [project documentation](Project%20Documentation/README.md) includes
+usage, architecture, emulation, rendering, tape formats, configuration,
+building and compatibility details.
 
 ## Build and run
 
