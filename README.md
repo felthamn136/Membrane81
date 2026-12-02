@@ -279,7 +279,10 @@ Rick Dickinson. Close it with Escape or the window's close button.
   screen in the automated check.
 - Display-file rendering and timing are approximations, not beam-accurate ULA
   emulation. FAST mode blanks the display after a period without a display-file
-  fetch. Curvature currently shades the edges rather than warping the image.
+  fetch. A persistent display decoding warning during an active signal includes
+  the `D_FILE` address and unexpected marker where applicable; programs using
+  custom display layouts may not work with the display-file renderer.
+  Curvature currently shades the edges rather than warping the image.
 - `.p` files are validated against their BASIC pointers. A single trailing byte
   beyond `E_LINE` is ignored with a diagnostic. `.p81` records are validated
   using their high-bit filename terminator and `E_LINE` length; the first

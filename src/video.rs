@@ -16,10 +16,17 @@ pub fn render_display_file(memory: &Memory) -> io::Result<Vec<u8>> {
         memory.read8(DISPLAY_FILE_POINTER + 1),
     ]);
     let mut address = usize::from(pointer);
-    if !(0x4000..0x8000).contains(&address) || memory.read8(pointer) != NEWLINE {
+    if !(0x4000..0x8000).contains(&address) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "ZX81 display file does not start with a RAM newline marker",
+            format!("ZX81 D_FILE pointer ${pointer:04X} is outside RAM"),
+        ));
+    }
+    let marker = memory.read8(pointer);
+    if marker != NEWLINE {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("ZX81 D_FILE at ${pointer:04X} starts with ${marker:02X}, expected $76"),
         ));
     }
     address += 1;
@@ -134,7 +141,10 @@ mod tests {
     fn rejects_bad_pointers_and_unterminated_rows() {
         let mut memory = memory_with_display();
         memory.write8(0x4100, 0);
-        assert!(render_display_file(&memory).is_err());
+        assert_eq!(
+            render_display_file(&memory).unwrap_err().to_string(),
+            "ZX81 D_FILE at $4100 starts with $00, expected $76"
+        );
         memory.write8(0x4100, NEWLINE);
         memory.write8(0x4101, 0x40);
         assert!(render_display_file(&memory).is_err());
@@ -147,6 +157,17 @@ mod tests {
         memory.write8(0x400d, 0x7f);
         memory.write8(0x7fff, NEWLINE);
         assert!(render_display_file(&memory).is_err());
+    }
+
+    #[test]
+    fn reports_display_pointer_outside_ram() {
+        let mut memory = memory_with_display();
+        memory.write8(0x400c, 0x34);
+        memory.write8(0x400d, 0x12);
+        assert_eq!(
+            render_display_file(&memory).unwrap_err().to_string(),
+            "ZX81 D_FILE pointer $1234 is outside RAM"
+        );
     }
 
     #[test]

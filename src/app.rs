@@ -225,8 +225,7 @@ pub async fn run() {
         notification: None,
         paused: false,
         cycle_credit: 0.0,
-        display_error_reported: false,
-        display_error_frames: 0,
+        display_errors: DisplayErrors::default(),
         file_dialog: None,
         pending_fullscreen: None,
         confirmation_selection: 0,
@@ -447,8 +446,7 @@ struct App {
     notification: Option<(String, f32)>,
     paused: bool,
     cycle_credit: f64,
-    display_error_reported: bool,
-    display_error_frames: u32,
+    display_errors: DisplayErrors,
     file_dialog: Option<PendingFileDialog>,
     pending_fullscreen: Option<bool>,
     confirmation_selection: usize,
@@ -464,6 +462,27 @@ struct App {
     crt_shader: CrtShader,
     crt_polish: CrtPolish,
     crt_calibration: CrtCalibration,
+}
+
+#[derive(Default)]
+struct DisplayErrors {
+    cycles: u64,
+    reported: bool,
+}
+
+impl DisplayErrors {
+    fn observe(&mut self, failed: bool, display_active: bool, loading: bool, cycles: u32) -> bool {
+        if !failed || !display_active || loading {
+            *self = Self::default();
+            return false;
+        }
+        self.cycles = self.cycles.saturating_add(u64::from(cycles));
+        if self.cycles >= u64::from(CPU_HZ) * 5 / 2 && !self.reported {
+            self.reported = true;
+            return true;
+        }
+        false
+    }
 }
 
 impl App {
@@ -563,7 +582,7 @@ impl App {
         self.autoload = None;
         self.emulator.reset();
         self.cycle_credit = 0.0;
-        self.display_error_reported = false;
+        self.display_errors = DisplayErrors::default();
     }
 
     fn reset(&mut self) {
@@ -573,7 +592,7 @@ impl App {
         self.clear_tape_audio();
         self.emulator.reset();
         self.cycle_credit = 0.0;
-        self.display_error_reported = false;
+        self.display_errors = DisplayErrors::default();
         self.experience.reset();
         self.state.program_loading = false;
         self.autoload = None;
@@ -606,7 +625,7 @@ impl App {
                 self.clear_tape_audio();
                 self.autoload = Some(loader);
                 self.cycle_credit = 0.0;
-                self.display_error_reported = false;
+                self.display_errors = DisplayErrors::default();
                 self.notify(format!("Loading {}...", path.display()));
             }
             Err(error) => self.notify(format!("Cannot load {}: {error}", path.display())),
@@ -676,7 +695,7 @@ impl App {
                             self.wav_autoload = true;
                             self.state.wav_loading = Some("Loading program...");
                             self.cycle_credit = 0.0;
-                            self.display_error_reported = false;
+                            self.display_errors = DisplayErrors::default();
                         }
                         Err(error) => self.notify(format!("Cannot load WAV program: {error}")),
                     }
@@ -1163,7 +1182,7 @@ impl App {
                     break;
                 }
             }
-            self.refresh_emulator_display();
+            self.refresh_emulator_display(0);
             return;
         }
         if self.paused {
@@ -1235,26 +1254,22 @@ impl App {
                 }
             }
         }
-        self.refresh_emulator_display();
+        self.refresh_emulator_display(cycles);
     }
 
-    fn refresh_emulator_display(&mut self) {
-        if let Err(error) = self.emulator.refresh_display() {
-            let cycles = self.emulator.cpu_snapshot().map_or(0, |cpu| cpu.cycles);
-            // The ROM rewrites the display file while editing, so only report
-            // failures that persist across many frames.
-            self.display_error_frames = self.display_error_frames.saturating_add(1);
-            if cycles >= 3_250_000
-                && self.display_error_frames >= 150
-                && !self.display_error_reported
-                && self.autoload.is_none()
-            {
-                self.display_error_reported = true;
+    fn refresh_emulator_display(&mut self, cycles: u32) {
+        let result = self.emulator.refresh_display();
+        // The ROM can temporarily rewrite the display file; count emulated
+        // time only while a display signal is present and loading is finished.
+        if self.display_errors.observe(
+            result.is_err(),
+            self.emulator.display_signal_active(),
+            self.autoload.is_some(),
+            cycles,
+        ) {
+            if let Err(error) = result {
                 self.notify(format!("Cannot decode ZX81 display: {error}"));
             }
-        } else {
-            self.display_error_reported = false;
-            self.display_error_frames = 0;
         }
     }
 
@@ -1832,6 +1847,32 @@ fn write_screenshot_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_warning_requires_persistent_emulated_time_and_recovers() {
+        let mut errors = DisplayErrors::default();
+        let threshold = CPU_HZ * 5 / 2;
+        assert!(!errors.observe(true, true, false, threshold - 1));
+        for _ in 0..200 {
+            assert!(!errors.observe(true, true, false, 0));
+        }
+        assert!(errors.observe(true, true, false, 1));
+        assert!(!errors.observe(true, true, false, threshold));
+        assert!(!errors.observe(false, true, false, 1));
+        assert!(errors.observe(true, true, false, threshold));
+    }
+
+    #[test]
+    fn display_warning_does_not_accumulate_during_loading_or_without_signal() {
+        let threshold = CPU_HZ * 5 / 2;
+        let mut errors = DisplayErrors::default();
+        assert!(!errors.observe(true, true, false, threshold - 1));
+        assert!(!errors.observe(true, false, false, threshold));
+        assert!(!errors.observe(true, true, false, 1));
+        assert!(!errors.observe(true, true, true, threshold));
+        assert!(!errors.observe(true, true, false, threshold - 1));
+        assert!(errors.observe(true, true, false, 1));
+    }
 
     #[test]
     fn window_restore_retries_dpi_transitions_without_saving_fullscreen_size() {
@@ -2462,8 +2503,7 @@ mod tests {
                 notification: None,
                 paused: false,
                 cycle_credit: 0.0,
-                display_error_reported: false,
-                display_error_frames: 0,
+                display_errors: DisplayErrors::default(),
                 file_dialog: None,
                 pending_fullscreen: None,
                 confirmation_selection: 0,
